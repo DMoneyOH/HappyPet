@@ -1,15 +1,23 @@
-{%- comment -%}
+﻿{%- comment -%}
   "More reviews" under every post: up to four other reviews, picked at build
-  time with no JavaScript. Five passes over site.posts (newest first):
+  time with no JavaScript. Passes, in order:
     1. a buying guide (a slug in _data/home_guides.json) in the same topic
-       (first category),
-    2. a buying guide for the same animal ("both" matches either way),
-    3. the same topic,
-    4. the same animal,
+       (first category), newest first,
+    2. a buying guide for the same animal ("both" matches either way), one
+       pass per entry in home_guides.json, walking the list from a per-page
+       offset and wrapping around (see below),
+    3. the same topic, newest first,
+    4. the same animal, newest first,
     5. anything newest,
   stopping at four. Passes 1 and 2 put the guides we want to rank ahead of
   newer posts, so an older guide still collects internal links; the topic
-  guide goes first so a species match cannot crowd it out. rr_seen holds
+  guide goes first so a species match cannot crowd it out.
+
+  Pass 2 starts at entry (slug length mod guide count) of the list, so pages
+  of one animal do not all get the same newest guides: the offset is fixed by
+  the page's own slug, so a build always renders the same links. With n
+  guides, pass 2 is passes 2..n+1 here, one per list entry (rr_slot_last is
+  n+1), and the later passes are numbered after them. rr_seen holds
   "|url|" for the page itself and every pick, so a post never links to itself
   or twice. The pipes keep one URL from matching inside another.
 
@@ -21,8 +29,21 @@
 {%- assign rr_topic = page.categories | first -%}
 {%- assign rr_seen = "|" | append: page.url | append: "|" -%}
 {%- assign rr_count = 0 -%}
+{%- assign rr_guides = site.data.home_guides.slugs -%}
+{%- assign rr_n = rr_guides.size | default: 0 -%}
+{%- assign rr_offset = 0 -%}
+{%- if rr_n > 0 -%}{%- assign rr_offset = page.slug.size | modulo: rr_n -%}{%- endif -%}
+{%- assign rr_slot_last = rr_n | plus: 1 -%}
+{%- assign rr_topic_pass = rr_n | plus: 2 -%}
+{%- assign rr_animal_pass = rr_n | plus: 3 -%}
+{%- assign rr_last_pass = rr_n | plus: 4 -%}
 {%- capture rr_cards -%}
-{%- for rr_pass in (1..5) -%}
+{%- for rr_pass in (1..rr_last_pass) -%}
+  {%- assign rr_slot_slug = nil -%}
+  {%- if rr_pass > 1 and rr_pass <= rr_slot_last -%}
+    {%- assign rr_slot_index = rr_offset | plus: rr_pass | minus: 2 | modulo: rr_n -%}
+    {%- assign rr_slot_slug = rr_guides[rr_slot_index] -%}
+  {%- endif -%}
   {%- for rr_post in site.posts -%}
     {%- if rr_count >= 4 -%}{%- break -%}{%- endif -%}
     {%- assign rr_key = "|" | append: rr_post.url | append: "|" -%}
@@ -33,13 +54,13 @@
       {%- if site.data.home_guides.slugs contains rr_post.slug -%}{%- assign rr_is_guide = true -%}{%- endif -%}
       {%- if rr_pass == 1 -%}
         {%- if rr_is_guide and rr_post_topic == rr_topic -%}{%- assign rr_match = true -%}{%- endif -%}
-      {%- elsif rr_pass == 2 -%}
-        {%- if rr_is_guide -%}
+      {%- elsif rr_pass <= rr_slot_last -%}
+        {%- if rr_is_guide and rr_post.slug == rr_slot_slug -%}
           {%- if page.species == "both" or rr_post.species == "both" or rr_post.species == page.species -%}{%- assign rr_match = true -%}{%- endif -%}
         {%- endif -%}
-      {%- elsif rr_pass == 3 -%}
+      {%- elsif rr_pass == rr_topic_pass -%}
         {%- if rr_post_topic == rr_topic -%}{%- assign rr_match = true -%}{%- endif -%}
-      {%- elsif rr_pass == 4 -%}
+      {%- elsif rr_pass == rr_animal_pass -%}
         {%- if page.species == "both" or rr_post.species == "both" or rr_post.species == page.species -%}{%- assign rr_match = true -%}{%- endif -%}
       {%- else -%}
         {%- assign rr_match = true -%}
