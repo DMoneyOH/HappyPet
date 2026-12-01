@@ -9579,213 +9579,39 @@ class TestPinSenderLogEncoding(unittest.TestCase):
                 self.assertIn(self.TITLE, raw.getvalue().decode("utf-8"))
 
 
-class TestProductReviewStructuredData(unittest.TestCase):
-    """post.html emits Product/Review JSON-LD so review rich results (the star
-    rating under a search listing) can show. These check the block against the
-    real front matter of the real posts.
+class TestNoRatingStructuredData(unittest.TestCase):
+    """No page carries rating structured data. post.html used to emit a
+    Product/Review block with a reviewRating on the posts whose front matter set
+    `rating`, modelled as this site's own score. Those figures are re-pulled
+    Amazon star ratings or a writer's "Our Rating" with no evaluation behind it,
+    so the block is gone and the single-review brief no longer asks for a score.
+    Text-level pins; the real render is build-check.yml's Jekyll build."""
 
-    HONEST LIMIT, stated so nobody reads a green run as more than it is: there
-    is no Ruby or Jekyll on the build box, so this does NOT prove Jekyll renders
-    the template. It renders the template TEXT LIFTED OUT OF post.html through a
-    deliberately tiny Liquid subset covering only the constructs that block
-    uses. A Liquid syntax error Jekyll would reject can still slip past. The
-    only real build is the deploy workflow's `bundle exec jekyll build`, which
-    runs on a push to main.
+    RATING_MARKUP = ("reviewRating", "ratingValue", "AggregateRating",
+                     '"@type": "Review"', '"@type": "Rating"', '"@type": "Product"')
 
-    What it does prove, which is most of the risk: the emitted text is valid
-    JSON, the values come from the post's own front matter, the schema.org
-    shape is right, and the block appears on exactly the single-product reviews.
-    """
+    def test_no_layout_or_include_emits_rating_markup(self):
+        files = sorted((REPO / "_layouts").glob("*.html")) + sorted((REPO / "_includes").glob("*.html"))
+        self.assertGreater(len(files), 5)
+        for f in files:
+            text = f.read_text(encoding="utf-8")
+            for token in self.RATING_MARKUP:
+                with self.subTest(file=f.name, token=token):
+                    self.assertNotIn(token, text)
 
-    SINGLE_PRODUCT = 8  # posts carrying both product_name and rating
+    def test_the_faq_markup_is_still_emitted(self):
+        # The inverse: the check above must not be satisfied by a layout that
+        # lost its structured data altogether.
+        layout = (REPO / "_layouts" / "post.html").read_text(encoding="utf-8")
+        self.assertIn('"@type": "FAQPage"', layout)
 
-    @classmethod
-    def setUpClass(cls):
-        cls.layout = (REPO / "_layouts" / "post.html").read_text(encoding="utf-8")
-        cls.posts = {}
-        for p in sorted((REPO / "_posts").glob("*.md")):
-            raw = p.read_text(encoding="utf-8")
-            fm = {}
-            for line in raw.split("---", 2)[1].splitlines():
-                m = re.match(r"^([a-z_]+):\s*(.+)$", line)
-                if m:
-                    fm[m.group(1)] = m.group(2).strip().strip('"')
-            fm["url"] = "/x/" + p.stem + "/"
-            cls.posts[p.name] = fm
-
-    # -- a Liquid subset: only what the JSON-LD block uses ------------------
-    def _render(self, template, page):
-        site = {"title": "Happy Pet Product Reviews",
-                "author": "Happy Pet Product Reviews Team"}
-        # The layout assigns hero_image above this block: the self-hosted
-        # thumbnail when one exists, else page.image. Only the else-branch is
-        # modelled here -- site.static_files needs a real build to resolve.
-        local = {"hero_image": page.get("image")}
-
-        def lookup(token):
-            token = token.strip()
-            if token.startswith(("'", '"')):
-                return token.strip("'\"")
-            if token in local:
-                return local[token]
-            scope, _, key = token.partition(".")
-            return {"page": page, "site": site}.get(scope, {}).get(key)
-
-        def expr(body):
-            parts = [p.strip() for p in body.split("|")]
-            val = lookup(parts[0])
-            for filt in parts[1:]:
-                name, _, arg = filt.partition(":")
-                name, arg = name.strip(), arg.strip()
-                if name == "default":
-                    val = val if val else lookup(arg)
-                elif name == "absolute_url":
-                    val = _jekyll_absolute_url(val)
-                elif name == "date":
-                    val = str(val)          # already YYYY-MM-DD in front matter
-                elif name == "jsonify":
-                    if isinstance(val, str) and re.fullmatch(r"-?\d+(\.\d+)?", val):
-                        val = json.dumps(float(val) if "." in val else int(val))
-                    else:
-                        val = json.dumps(val)
-                else:
-                    raise AssertionError(f"unhandled Liquid filter {name!r}")
-            return "" if val is None else str(val)
-
-        def cond(m):
-            test = m.group(1)
-            op = " or " if " or " in test else " and "
-            vals = [bool(lookup(t)) for t in test.split(op)]
-            keep = any(vals) if op == " or " else all(vals)
-            return m.group(2) if keep else ""
-
-        # Resolve the INNERMOST if first (a body containing no further `if`),
-        # looping outwards. A single non-greedy pass pairs the outer `if` with
-        # the inner `endif` and silently truncates the block.
-        innermost = re.compile(
-            r"\{%-?\s*if ([^%]+?)\s*-?%\}((?:(?!\{%-?\s*if ).)*?)\{%-?\s*endif\s*-?%\}", re.S)
-        out, guard = template, 0
-        while innermost.search(out):
-            out, guard = innermost.sub(cond, out), guard + 1
-            assert guard < 20, "runaway if-resolution"
-        out = re.sub(r"\{%-?\s*comment\s*-?%\}.*?\{%-?\s*endcomment\s*-?%\}", "", out, flags=re.S)
-
-        def do_assign(m):
-            local[m.group(1)] = expr(m.group(2))
-            return ""
-        out = re.sub(r"\{%-?\s*assign (\w+) = ([^%]+?)\s*-?%\}", do_assign, out)
-        return re.sub(r"\{\{(.+?)\}\}", lambda m: expr(m.group(1)), out, flags=re.S)
-
-    def _uncommented_layout(self):
-        return re.sub(r"\{%-?\s*comment\s*-?%\}.*?\{%-?\s*endcomment\s*-?%\}",
-                      "", self.layout, flags=re.S)
-
-    def _block(self):
-        start = self.layout.find("{%- if page.product_name and page.rating -%}")
-        end = self.layout.find("<article class=\"piece\">")
-        self.assertNotEqual(start, -1, "the Product/Review block is gone from post.html")
-        self.assertGreater(end, start, "the block must sit above the article markup")
-        return self.layout[start:end]
-
-    def _qualifying(self):
-        return {n: fm for n, fm in self.posts.items()
-                if fm.get("product_name") and fm.get("rating")}
-
-    def test_block_is_emitted_on_exactly_the_single_product_reviews(self):
-        q = self._qualifying()
-        self.assertEqual(len(q), self.SINGLE_PRODUCT,
-                         f"expected {self.SINGLE_PRODUCT} single-product posts, got {sorted(q)}")
-        # A roundup must never carry the fields: it reviews several products and
-        # has no single Product to name.
-        for name, fm in self.posts.items():
-            if name in q:
-                continue
-            with self.subTest(post=name):
-                self.assertNotIn("product_name", fm)
-                self.assertNotIn("rating", fm)
-
-    def test_every_emitted_block_is_valid_json_with_the_right_values(self):
-        block = self._block()
-        for name, fm in self._qualifying().items():
-            with self.subTest(post=name):
-                rendered = self._render(block, fm)
-                payload = re.search(r"<script type=\"application/ld\+json\">(.*?)</script>",
-                                    rendered, re.S)
-                self.assertIsNotNone(payload, "no ld+json script rendered")
-                data = json.loads(payload.group(1))   # raises on malformed JSON
-
-                self.assertEqual(data["@context"], "https://schema.org")
-                self.assertEqual(data["@type"], "Product")
-                # Product name is the PRODUCT, never the article headline.
-                self.assertEqual(data["name"], fm["product_name"])
-                self.assertNotIn("Review", data["name"].split()[-1:] or [""])
-                self.assertTrue(data["image"].startswith("http"))
-
-                review = data["review"]
-                self.assertEqual(review["@type"], "Review")
-                self.assertEqual(review["name"], fm["title"])
-                rating = review["reviewRating"]
-                self.assertEqual(rating["@type"], "Rating")
-                self.assertEqual(float(rating["ratingValue"]), float(fm["rating"]))
-                self.assertEqual(rating["bestRating"], 5)
-                self.assertGreaterEqual(float(rating["ratingValue"]), rating["worstRating"])
-                self.assertLessEqual(float(rating["ratingValue"]), rating["bestRating"])
-                for actor in ("author", "publisher"):
-                    self.assertTrue(review[actor]["name"], f"{actor} name is empty")
-                # Search Console flagged the old price-less Offer (2026-10-15).
-                self.assertNotIn("offers", data)
-
-    def test_no_offers_or_price_is_emitted(self):
-        """We are an affiliate site, not the seller: the shopper buys at the
-        retailer, so Merchant listings do not apply, and an Offer without a
-        price fails Search Console validation. A review alone keeps the page
-        eligible for Product snippets. Checked against the JSON-LD block with
-        Liquid comments stripped, so the note explaining the decision does not
-        itself trip the guard. Matched case-insensitively, so lowPrice,
-        priceCurrency, OfferShippingDetails and MerchantReturnPolicy are caught
-        along with brand and gtin. JSON \\u escapes are decoded first, since a
-        JSON reader takes "\\u006fffers" as "offers"."""
-        emitted = re.sub(r"\{%-?\s*comment\s*-?%\}.*?\{%-?\s*endcomment\s*-?%\}",
-                         "", self._block(), flags=re.S)
-        emitted = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)),
-                         emitted).lower()
-        for needle in ("offer", "price", "brand", "gtin", "shipping", "returnpolicy"):
-            with self.subTest(needle=needle):
-                self.assertNotIn(needle, emitted)
-
-    def test_no_aggregate_rating_is_invented(self):
-        """AggregateRating means an average of many ratings. This repo holds no
-        such figure for a published post, and Google requires a rating shown in
-        a rich result to be visible on the page. Emitting one would be
-        fabricated review data on an affiliate site. Checked against the layout
-        with Liquid comments stripped, so the note explaining the decision does
-        not itself trip the guard."""
-        emitted = self._uncommented_layout()
-        self.assertNotIn("AggregateRating", emitted)
-        self.assertNotIn("aggregateRating", emitted)
-
-    def test_the_seo_plugin_block_is_left_alone(self):
-        """The new script is additive. jekyll-seo-tag still owns its own
-        BlogPosting/WebSite block, emitted from default.html, untouched."""
-        default = (REPO / "_layouts" / "default.html").read_text(encoding="utf-8")
-        self.assertIn("{% seo", default)
-        self.assertNotIn("{% seo", self.layout)
-        self.assertIn("jekyll-seo-tag", (REPO / "_config.yml").read_text(encoding="utf-8"))
-
-    def test_front_matter_rating_matches_the_rating_printed_in_the_body(self):
-        """Structured data that disagrees with the visible page is exactly what
-        Google penalises, so the two can never drift apart silently."""
-        for p in sorted((REPO / "_posts").glob("*.md")):
-            raw = p.read_text(encoding="utf-8")
-            body = raw.split("---", 2)[2]
-            shown = re.search(r"\*\*(?:Our )?Rating:\s*([0-9.]+)/5\*\*", body)
-            declared = self.posts[p.name].get("rating")
-            with self.subTest(post=p.name):
-                if shown:
-                    self.assertIsNotNone(declared, "body shows a rating, front matter has none")
-                    self.assertEqual(float(declared), float(shown.group(1)))
-                else:
-                    self.assertIsNone(declared, "front matter rating with nothing shown on the page")
+    def test_the_single_review_brief_asks_for_no_score(self):
+        import generate_posts as gp
+        product = {"title": "X", "keyword": "kw", "species": "dog", "stars": "4.6",
+                   "name": "Acme Dog Bed", "affiliate_url": "https://www.amazon.com/dp/B000000000"}
+        prompt = gp.make_prompt("T", "kw", "slug", "single_review", product, "", "")
+        self.assertIn("Verdict (H2", prompt)
+        self.assertNotRegex(prompt, r"(?i)our rating|rating:\s*\*?\*?\s*x/5|\bX/5")
 
 
 # The verbatim Amazon review-summary block a post carries after its featured
@@ -9817,7 +9643,7 @@ class TestFaqStructuredData(unittest.TestCase):
     rules forbid. These render the layout's FAQ block for each post and
     compare the two halves.
 
-    HONEST LIMIT, the same one TestProductReviewStructuredData states: there
+    HONEST LIMIT: there
     is no Ruby or Jekyll on the build box, so this does NOT prove Jekyll
     renders the template. It renders the FAQ block's text lifted out of
     post.html through a tiny Liquid subset (one for loop, escape, jsonify,
@@ -15903,12 +15729,10 @@ class TestUpdatedDate(unittest.TestCase):
                                  self.FIELD in page, line)
 
     def test_the_layout_prints_a_post_date_only_on_the_date_line(self):
-        """The layout has one piece-date line, and outside comments and the
-        JSON-LD block, page.date and the field appear only on it. The Review
-        JSON-LD keeps datePublished as the original date."""
+        """The layout has one piece-date line, and outside comments and
+        scripts, page.date and the field appear only on it."""
         layout = (REPO / "_layouts" / "post.html").read_text(encoding="utf-8")
         self.assertEqual(layout.count('class="piece-date"'), 1)
-        self.assertIn('"datePublished": {{ page.date | date: "%Y-%m-%d" | jsonify }}', layout)
         visible = re.sub(r"\{%-?\s*comment\s*-?%\}.*?\{%-?\s*endcomment\s*-?%\}", "",
                          layout, flags=re.DOTALL)
         visible = re.sub(r"<script\b.*?</script>", "", visible, flags=re.DOTALL)
