@@ -2445,7 +2445,7 @@ def make_prompt(title: str, keyword: str, slug: str, fmt: str, product: dict,
         # Owner Experiences", with nothing to draw it from. Amazon's own summary
         # is added by code (stage_article), never written.
         structure = f"""ARTICLE FORMAT: In-depth single product review of {product_name}
-STRUCTURE: Opening (100+ words) | Product Overview (H2) | What We Like (H2, 4-5 features) | What Could Be Better (H2, 2-3 honest drawbacks) | Who Should Buy This (H2) | Verdict (H2, 80+ words with affiliate link) | Star rating: **Our Rating: X/5**
+STRUCTURE: Opening (100+ words) | Product Overview (H2) | What We Like (H2, 4-5 features) | What Could Be Better (H2, 2-3 honest drawbacks) | Who Should Buy This (H2) | Verdict (H2, 80+ words with affiliate link)
 NO buyer-feedback section, under any heading."""
     elif fmt == "roundup":
         # Build verified data block — only include fields we actually have
