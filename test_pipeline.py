@@ -7589,7 +7589,10 @@ console.log(JSON.stringify({ calls, prevented: ev.defaultPrevented,
             self.assertTrue(tag in verdict or tag in buybar, tag)
 
     def test_post_content_renders_inside_prose(self):
-        self.assertRegex(self.layout, r'<div class="prose">\s*\{\{ content \}\}\s*</div>')
+        # The body reaches the page as prose_html: content with the retailer-link
+        # attributes added (TestBodyRetailerLinkAttributes).
+        self.assertRegex(self.layout, r'<div class="prose">\s*\{\{ prose_html \}\}\s*</div>')
+        self.assertRegex(self.layout, r'\{%- assign prose_html = content\s')
 
     def test_every_quick_pick_line_carries_the_class_the_script_keys_on(self):
         # Without `{: .quick-pick}` on the next line kramdown emits a bare <p>,
@@ -7650,6 +7653,136 @@ class TestBuyPanelNamesThePick(unittest.TestCase):
         m = re.search(r"\.verdict-name\s*\{([^}]*)\}", css)
         self.assertIsNotNone(m, "no .verdict-name rule")
         self.assertIn("-webkit-line-clamp: 2", m.group(1))
+
+
+def _css_media_blocks(css):
+    """(query, body) for every top-level @media block, braces balanced."""
+    out = []
+    for m in re.finditer(r"@media\s*([^{]+)\{", css):
+        depth, i = 1, m.end()
+        while depth:
+            depth += {"{": 1, "}": -1}.get(css[i], 0)
+            i += 1
+        out.append((m.group(1).strip(), css[m.end():i - 1]))
+    return out
+
+
+class TestPhoneBuyPanel(unittest.TestCase):
+    """Below 560px the purchase panel puts a small square thumbnail beside the
+    pick name and buttons instead of a full-width 4:3 photo above them, so the
+    first buy button sits one image height higher on a phone. The rules live in
+    their own max-width block so the 560px-and-up layout cannot change. Text-level
+    pins on style.css and post.html; the real render is build-check.yml's build."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.css = (REPO / "assets" / "css" / "style.css").read_text(encoding="utf-8")
+        cls.blocks = _css_media_blocks(cls.css)
+
+    def _block(self, query):
+        found = [body for q, body in self.blocks if q == query]
+        self.assertEqual(len(found), 1, f"expected one @media {query} block")
+        return found[0]
+
+    def _rule(self, body, selector):
+        m = re.search(r"(?:^|\}|\*/)\s*" + re.escape(selector) + r"\s*\{([^}]*)\}", body)
+        self.assertIsNotNone(m, f"no {selector} rule")
+        return " ".join(m.group(1).split())
+
+    def test_phone_block_sets_a_thumbnail_column_beside_the_body(self):
+        body = self._block("(max-width: 559px)")
+        self.assertEqual(self._rule(body, ".verdict"), "grid-template-columns: 96px 1fr;")
+        media = self._rule(body, ".verdict-media")
+        self.assertIn("aspect-ratio: 1 / 1;", media)
+        self.assertIn("border-bottom: 0;", media)
+        self.assertIn("border-right: 1px solid var(--rule-hard);", media)
+
+    def test_phone_block_ends_where_the_tablet_block_begins(self):
+        # No width gets both layouts and no width gets neither.
+        tablet = self._block("(min-width: 560px)")
+        self.assertEqual(self._rule(tablet, ".verdict"), "grid-template-columns: 240px 1fr;")
+        self.assertEqual(self._rule(tablet, ".verdict-media"),
+                         "border-bottom: 0; border-right: 1px solid var(--rule-hard); aspect-ratio: auto;")
+
+    def test_panel_rules_outside_media_blocks_are_the_stacked_layout(self):
+        top = self.css
+        for _q, body in self.blocks:
+            top = top.replace(body, "")
+        self.assertNotIn("grid-template-columns", self._rule(top, ".verdict"))
+        self.assertIn("aspect-ratio: 4 / 3;", self._rule(top, ".verdict-media"))
+        self.assertIn("padding: 18px;", self._rule(top, ".verdict-media img"))
+
+    def test_disclosure_still_sits_above_the_buy_links(self):
+        layout = (REPO / "_layouts" / "post.html").read_text(encoding="utf-8")
+        panel = layout[layout.index('<div class="verdict">'):layout.index('<div class="reading">')]
+        self.assertLess(panel.index('class="verdict-disclosure"'), panel.index('class="buy-row"'))
+
+
+class TestBodyRetailerLinkAttributes(unittest.TestCase):
+    """Retailer links written in a post body carry the buy buttons' attributes:
+    target="_blank" rel="sponsored nofollow noopener". post.html adds them with
+    Liquid `replace` filters over the rendered body, keyed on the exact opening
+    tag kramdown writes for a Markdown link. These run the layout's own replace
+    pairs over every retailer link in every post, written the way kramdown writes
+    it, so a link in any other form (http://, no www, amzn.to, a raw <a>) fails
+    here instead of shipping without the attributes. The real render is
+    build-check.yml's Jekyll build."""
+
+    ATTRS = 'target="_blank" rel="sponsored nofollow noopener"'
+    # Independent of the layout: any link whose host names a retailer.
+    RETAILER_HOST = re.compile(r"amazon|amzn|chewy", re.IGNORECASE)
+    LINK = re.compile(r"\]\((\S+?)\)")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.layout = (REPO / "_layouts" / "post.html").read_text(encoding="utf-8")
+        m = re.search(r"\{%-? assign prose_html = content(.*?)-?%\}", cls.layout, re.S)
+        assert m, "post.html does not assign prose_html from content"
+        cls.pairs = re.findall(r"\|\s*replace:\s*'([^']*)',\s*'([^']*)'", m.group(1))
+        cls.bodies = {p.name: p.read_text(encoding="utf-8").split("---", 2)[2]
+                      for p in sorted((REPO / "_posts").glob("2*.md"))}
+
+    def _render(self, url):
+        # kramdown's output for [text](url): one href attribute, & as &amp;.
+        html = f'<a href="{url.replace("&", "&amp;")}">text</a>'
+        for old, new in self.pairs:
+            html = html.replace(old, new)
+        return html
+
+    def test_the_prose_renders_the_rewritten_body(self):
+        self.assertEqual(len(self.pairs), 2)
+        prose = self.layout[self.layout.index('<div class="prose">'):]
+        prose = prose[:prose.index("</div>")]
+        self.assertIn("{{ prose_html }}", prose)
+        self.assertNotIn("{{ content }}", self.layout)
+
+    def test_every_retailer_link_in_every_post_gets_the_attributes(self):
+        seen = 0
+        for name, body in self.bodies.items():
+            for url in self.LINK.findall(body):
+                host = re.match(r"(?:https?://)?([^/?#]*)", url).group(1)
+                if not self.RETAILER_HOST.search(host):
+                    continue
+                seen += 1
+                with self.subTest(post=name, url=url):
+                    self.assertEqual(self._render(url).count(self.ATTRS), 1)
+        self.assertGreater(seen, 300, "found too few retailer links to trust this test")
+
+    def test_other_links_are_left_alone(self):
+        for url in ("https://happypetproductreviews.com/food/best-kitten-food/",
+                    "/litter/best-cat-litter-odor-control/", "https://doi.org/10.1000/x",
+                    "https://www.amazon.community.example/x"):
+            with self.subTest(url=url):
+                self.assertNotIn("rel=", self._render(url))
+
+    def test_post_bodies_hold_no_link_form_the_replace_cannot_see(self):
+        # Raw <a> tags, <url> autolinks and reference definitions are written
+        # by kramdown (or passed through) in other shapes.
+        for name, body in self.bodies.items():
+            with self.subTest(post=name):
+                self.assertNotRegex(body, r"(?i)<a\s")
+                self.assertNotRegex(body, r"<https?://")
+                self.assertNotRegex(body, r"(?m)^\s{0,3}\[[^\]]+\]:\s*\S")
 
 
 class TestForDogsButton(unittest.TestCase):
@@ -14740,7 +14873,7 @@ class TestRelatedReviews(unittest.TestCase):
         layout = (REPO / "_layouts" / "post.html").read_text(encoding="utf-8")
         tag = layout.find("{%- include related-reviews.html -%}")
         self.assertNotEqual(tag, -1, "post.html does not include related-reviews.html")
-        self.assertGreater(tag, layout.find("{{ content }}"))
+        self.assertGreater(tag, layout.find("{{ prose_html }}"))
         self.assertLess(tag, layout.find('<div class="buybar">'))
 
 

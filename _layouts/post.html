@@ -154,13 +154,24 @@ layout: default
     {%- endif %}
 
     {%- comment -%}
+      Retailer links written in the post body (quick pick, picks, table,
+      closing) get the same attributes as the buy buttons above. Kramdown
+      writes every Markdown link as <a href="...">, and every retailer link in
+      _posts/ starts with one of these two prefixes, so a plain replace covers
+      them all. test_pipeline.py::TestBodyRetailerLinkAttributes pins both.
+    {%- endcomment -%}
+    {%- assign prose_html = content
+        | replace: '<a href="https://www.amazon.com/', '<a target="_blank" rel="sponsored nofollow noopener" href="https://www.amazon.com/'
+        | replace: '<a href="https://chewy.sjv.io/', '<a target="_blank" rel="sponsored nofollow noopener" href="https://chewy.sjv.io/' -%}
+
+    {%- comment -%}
       The sticky purchase bar is the last child of this wrapper rather than of
       the article, so it only sticks once the reader is past the purchase panel
       above. Anchored to the article it covered that panel's own buy links.
     {%- endcomment -%}
     <div class="reading">
     <div class="prose">
-      {{ content }}
+      {{ prose_html }}
     </div>
 
     {%- comment -%}
