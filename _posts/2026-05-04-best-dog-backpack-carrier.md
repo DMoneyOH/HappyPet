@@ -59,4 +59,4 @@ Amazon's customer review summary, read Oct 29, 2026:
 
 #### Final Thought  
 
-A dog backpack carrier earns its place on the trips a small dog cannot walk and you are not willing to leave them behind for. Match the weight rating to your dog with room to spare, favour ventilation over pocket count, and confirm the folded size against the airline you actually fly. Get those three right and the carrier stops being a piece of gear you think about and becomes the thing that makes the trip possible.  
+A dog backpack carrier earns its place on the trips a small dog cannot walk and you are not willing to leave them behind for. Match the weight rating to your dog with room to spare, favour ventilation over pocket count, and confirm the folded size against the airline you actually fly. Get those three right and the carrier stops being a piece of gear you think about and becomes the thing that makes the trip possible. Carrying a cat instead? Our [cat carrier backpacks](/carriers/best-cat-carrier-backpacks/) guide sizes three bags for cats.  

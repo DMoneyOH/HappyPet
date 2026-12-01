@@ -68,7 +68,7 @@ The [Snuffle Mat for Dogs Interactive Puzzle Toys Feeding Games](https://www.ama
 
 ## Buying guide
 
-Start with how your dog eats. A dog that gulps food benefits most from a mat with dense, deep strips, since that forces slower, more deliberate sniffing. A grazer that already eats slowly may get more out of a snuffle mat as a treat game than as a bowl replacement.
+Start with how your dog eats. A dog that gulps food benefits most from a mat with dense, deep strips, since that forces slower, more deliberate sniffing. A grazer that already eats slowly may get more out of a snuffle mat as a treat game than as a bowl replacement. For a dog that solves a mat in minutes, our [interactive dog toys](/toys/best-interactive-dog-toys/) step up to treat dispensers and rotating puzzles.
 
 Think about chewing honestly. The best dog snuffle mats still fail with a dog that shreds fabric for fun. If your dog destroys plush toys in minutes, use the mat only under supervision and put it away when the meal ends. Swallowed fabric strips can cause real problems, and no mat on the market fixes a chewing habit.
 

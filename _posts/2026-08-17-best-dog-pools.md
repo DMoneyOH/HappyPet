@@ -73,4 +73,4 @@ Finding the best dog pool starts with size. Measure your dog nose to tail, add r
 | Niubya foldable dog pool | A second pool or backup | $ | Folding | - |
 | TRIXIE splash pool for dogs | Puppies and small breeds | $ | Shallow | - |
 
-A dog pool earns its place the first heatwave, when your dog flops into cool water instead of panting in the shade. For most backyards the [Jasonwell Foldable Dog Pool](https://www.amazon.com/dp/B01I3DTB2S?tag=happypetdc-20) hits the balance of size and low price that makes it the best dog pool to start with. Fill it halfway, drop in a floating toy, and drain the side plug when you're done.
+A dog pool earns its place the first heatwave, when your dog flops into cool water instead of panting in the shade. For most backyards the [Jasonwell Foldable Dog Pool](https://www.amazon.com/dp/B01I3DTB2S?tag=happypetdc-20) hits the balance of size and low price that makes it the best dog pool to start with. Fill it halfway, drop in a floating toy, and drain the side plug when you're done. Between swims, a raised cot keeps your dog off the wet grass: see our [elevated dog beds](/beds/best-elevated-dog-beds/).
