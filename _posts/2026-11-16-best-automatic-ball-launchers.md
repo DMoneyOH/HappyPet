@@ -56,7 +56,7 @@ Think about where the machine will sit. Indoors, a short throw keeps the ball aw
 
 Budget time for training. Your dog has to learn to drop the ball into the opening, and that can take one afternoon or many short sessions. Stay nearby at first so you can reward a good drop right away.
 
-Watch for overdoing it. A small dog with a strong fetch drive may keep going long after it should stop. Set a timer and offer water between rounds. Afterward, a puzzle toy or one of the [snuffle mats dogs](https://happypetproductreviews.com/toys/best-snuffle-mats-dogs/) can work through makes a good cool-down that still keeps the nose busy.
+Watch for overdoing it. A small dog with a strong fetch drive may keep going long after it should stop. Set a timer and offer water between rounds. Afterward, a [puzzle toy](/toys/best-interactive-dog-toys/) or one of the [snuffle mats dogs](https://happypetproductreviews.com/toys/best-snuffle-mats-dogs/) can work through makes a good cool-down that still keeps the nose busy.
 
 Keep spare balls in a drawer near the machine, since an automatic ball launcher for small dogs sits idle without them.
 

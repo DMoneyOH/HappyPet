@@ -38,7 +38,7 @@ This is perhaps the most critical factor. A carrier that's too small will be cra
 
 Cat carriers come in a few main material types, each with pros and cons:
 
-*   **Soft-sided carriers:** Typically made from fabric like nylon or microfiber, these are lightweight, often collapsible for easy storage, and can be more comfortable for short trips. They usually have mesh windows for ventilation. The downside is they offer less protection against impacts and can be more difficult to clean if accidents happen. They're excellent for airline cabin travel due to their flexibility.
+*   **Soft-sided carriers:** Typically made from fabric like nylon or microfiber, these are lightweight, often collapsible for easy storage, and can be more comfortable for short trips. They usually have mesh windows for ventilation. The downside is they offer less protection against impacts and can be more difficult to clean if accidents happen. They're excellent for airline cabin travel due to their flexibility. If you'd rather carry your cat on your back with both hands free, our [cat carrier backpacks](/carriers/best-cat-carrier-backpacks/) guide compares three bags by weight limit.
 *   **Hard-sided carriers:** Made from sturdy plastic, these are more durable, offer better protection, and are generally easier to clean and sanitize. They often feature wire or plastic grates for ventilation. While bulkier to store, their rigidity can make anxious cats feel more secure. They're great for car travel and for cats who might try to chew their way out of a soft carrier.
 *   **Wire carriers:** Less common for cats, these offer excellent ventilation but can feel less secure to some cats and may not be comfortable without substantial bedding.
 

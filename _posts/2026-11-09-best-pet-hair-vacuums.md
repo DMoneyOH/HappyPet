@@ -65,7 +65,7 @@ Look at the dust cup and filter before you order. Pet hair takes up room in a sm
 
 Match the tool to the job. If your dog rides on fabric seats or your cat sheds on a textured couch, the brush matters most. Smooth surfaces wipe clean with less effort, so a basic handheld covers them.
 
-Fur often arrives with smells and the occasional accident. If your couch needs more than a vacuum, our guide to [odor eliminators pet stains](https://happypetproductreviews.com/cleaning/best-odor-eliminators-pet-stains/) covers that side of cleanup.
+Fur often arrives with smells and the occasional accident. If your couch needs more than a vacuum, our guide to [odor eliminators pet stains](https://happypetproductreviews.com/cleaning/best-odor-eliminators-pet-stains/) covers that side of cleanup. If the smell is coming from the litter box, our [cat litter for odor control](/litter/best-cat-litter-odor-control/) guide starts there.
 
 ## Is a handheld vacuum enough for pet hair on a couch?
 

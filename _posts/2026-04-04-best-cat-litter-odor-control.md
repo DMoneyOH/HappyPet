@@ -35,7 +35,9 @@ A litter box smells when used litter stays in it. That's why this guide puts clu
 
 ## Quick Picks
 
-For a multi-cat home or a box that gets heavy use, our pick is [Fresh Step Odor Shield Multi Cat Clumping Cat Litter](https://www.amazon.com/dp/B000VDR8LA?th=1&tag=happypetdc-20). If you want a litter that is unscented, go with Dr. Elsey's Ultra Unscented, a hard-clumping clay litter.
+- **Best for a multi-cat home or a busy box: [Fresh Step Odor Shield Multi Cat Clumping Cat Litter](https://www.amazon.com/dp/B000VDR8LA?th=1&tag=happypetdc-20).** Our pick. The maker says it pairs carbon with Febreze freshness and forms tight clumps.
+- **Best unscented: [Dr. Elsey's Ultra Unscented Clumping Clay Cat Litter](https://www.amazon.com/dp/B0009X0QSY?th=1&tag=happypetdc-20).** Hard clumping and made with 100% bentonite clay, its listing says. Our choice for one cat, or a cat that avoids perfume.
+- **Best scented alternative: [Arm & Hammer Clump & Seal](https://www.amazon.com/dp/B09P32SSRL?th=1&tag=happypetdc-20).** A scented clumping litter sold for multi-cat use. Compare it with Fresh Step if you want a second scented option.
 
 ### Featured Pick: [Fresh Step Odor Shield Multi Cat Clumping Cat Litter](https://www.amazon.com/dp/B000VDR8LA?th=1&tag=happypetdc-20)
 

@@ -70,7 +70,7 @@ Match cable length to your space. Thirty feet gives a lot of freedom, but measur
 
 Think about your soil. Straight stakes work in firm ground but can work loose after heavy rain. Spiral stakes grip better in packed lawns and struggle in rocks. Test the stake by pulling on it hard at ground level before you clip your dog in.
 
-Plan for shade and water within reach of the cable's range. A dog stuck in full sun with the bowl just past the end of the line has a miserable afternoon.
+Plan for shade and water within reach of the cable's range. A dog stuck in full sun with the bowl just past the end of the line has a miserable afternoon. In that shade, a raised cot gives your dog a place to lie off the bare ground: our [elevated dog beds](/beds/best-elevated-dog-beds/) guide compares three.
 
 Finally, treat any outdoor dog tie out as a supervised tool. Check the cable for fraying and the clips for rust every few weeks, and don't leave your dog tied out while you're away from home.
 
