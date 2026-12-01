@@ -15194,6 +15194,43 @@ class TestFooterHubLinks(unittest.TestCase):
         self.assertEqual(re.findall(r'href="[^"]*\?q=[^"]*"', layout), [])
 
 
+class TestHomeGuides(unittest.TestCase):
+    """The home page's "Start with a buying guide" band lists the slugs in
+    _data/home_guides.json, each as a card titled with the post's own title.
+    A slug with no published post renders nothing in Jekyll, so the data is
+    checked here. Text-level pins on home.html; the real render is
+    build-check.yml's Jekyll build."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.slugs = json.loads((REPO / "_data" / "home_guides.json").read_text(encoding="utf-8"))["slugs"]
+        cls.published = {p.stem[11:] for p in (REPO / "_posts").glob("2*.md")}
+        cls.layout = (REPO / "_layouts" / "home.html").read_text(encoding="utf-8")
+
+    def test_every_slug_is_one_published_post(self):
+        self.assertTrue(self.slugs)
+        self.assertEqual(len(self.slugs), len(set(self.slugs)), "a slug is listed twice")
+        for slug in self.slugs:
+            with self.subTest(slug=slug):
+                self.assertIn(slug, self.published)
+
+    def test_the_band_renders_the_data_with_the_post_title(self):
+        start = self.layout.index('<section class="guides"')
+        band = self.layout[start:self.layout.index("</section>", start)]
+        self.assertIn("{%- for hg_slug in site.data.home_guides.slugs -%}", band)
+        self.assertIn("{%- if hg_post.slug == hg_slug -%}", band)
+        self.assertIn('<span class="related-title">{{ hg_post.title }}</span>', band)
+        # Assigns are global: the band must not touch the list's own `post`.
+        self.assertNotRegex(band, r"assign post\b|for post in")
+
+    def test_the_band_is_home_only_and_above_the_filters_and_the_list(self):
+        branch = self.layout.index('{% if page.url == "/" %}')
+        band = self.layout.index('<section class="guides"')
+        self.assertLess(branch, band)
+        self.assertLess(band, self.layout.index('<section class="chooser"'))
+        self.assertLess(band, self.layout.index('<section class="index" id="reviews">'))
+
+
 class TestPublishWritesTheHub(unittest.TestCase):
     """Acceptance (Director-approved 2026-10-14): the publish that takes a topic
     to HUB_MIN posts commits the topic's hub, with Scarlett's copy. Runs

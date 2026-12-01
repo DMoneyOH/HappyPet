@@ -634,6 +634,10 @@ button { font: inherit; color: inherit; }
 }
 .chooser .wrap { padding-block: 1.1rem; }
 
+/* Home page buying guides: the "More reviews" cards, in a band of their own. */
+.guides { border-bottom: 1px solid var(--rule-hard); }
+.guides .wrap { padding-block: 1.6rem; }
+
 .chooser-row {
   display: flex;
   align-items: baseline;

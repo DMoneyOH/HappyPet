@@ -1,0 +1,16 @@
+{
+  "_about": "Buying guides the home page lists under its first screen, in this order. Each entry is a published post's slug (its file name without the date). home.html renders a card per slug, titled with the post's own title; a slug with no published post renders nothing, and test_pipeline.py::TestHomeGuides fails on it.",
+  "slugs": [
+    "best-grain-free-cat-food",
+    "best-kitten-food",
+    "best-wet-cat-food",
+    "best-automatic-cat-feeder",
+    "best-cat-litter-odor-control",
+    "best-cat-carrier-backpacks",
+    "best-interactive-cat-toys",
+    "best-interactive-dog-toys",
+    "best-dog-collars-small-breeds",
+    "best-dog-dental-chews",
+    "best-elevated-dog-beds"
+  ]
+}
