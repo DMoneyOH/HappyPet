@@ -12,7 +12,6 @@ species: dog
 tags: [no pull dog harness XL]
 description: "A front-clip harness that steers a pulling dog to the side. The PetSafe Easy Walk is our pick for strong pullers, with fit and durability caveats."
 product_name: "PetSafe Easy Walk No-Pull Dog Harness XL"
-rating: 4.3
 affiliate_url: "https://www.amazon.com/dp/B000BHT5OY?th=1&tag=happypetdc-20"
 product_short: "PetSafe Easy Walk XL harness"
 chewy_url: "https://chewy.sjv.io/c/7160344/3054490/32975?u=https%3A%2F%2Fwww.chewy.com%2Fpetsafe-easy-walk-dog-harness%2Fdp%2F48925&intsrc=APIG_24727"
@@ -84,4 +83,4 @@ If you want relaxed walks where you're in control, this harness is worth conside
 
 After weighing the pros and cons, our verdict: the [PetSafe Easy Walk harness](https://www.amazon.com/dp/B000BHT5OY?th=1&tag=happypetdc-20) is built to steer a pulling dog to the side. Its no-pull design and affordable price are the draw, though fit and durability are its weak spots, so take a few minutes over the first fit and check the straps as it ages. For a strong, enthusiastic puller, especially one that needs a no pull dog harness XL, this harness is worth a try. [See the PetSafe Easy Walk XL harness on Amazon](https://www.amazon.com/dp/B000BHT5OY?th=1&tag=happypetdc-20).
 
-**Rating: 4.3/5** (as of Oct 17, 2026)
+**Amazon rating: 4.3/5** (as of Oct 17, 2026)

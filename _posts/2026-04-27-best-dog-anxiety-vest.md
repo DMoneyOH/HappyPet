@@ -11,7 +11,6 @@ species: dog
 tags: [best dog anxiety vest]
 description: "A pressure-wrap anxiety vest for storms, fireworks and vet visits, compared on fit, care and how it goes on."
 product_name: "ThunderShirt for Dogs, Large, Platinum Sport - Dog Anxiety Relief Calming Vest"
-rating: 4.3
 affiliate_url: "https://www.amazon.com/dp/B01FN4GW2M?th=1&tag=happypetdc-20"
 product_short: "ThunderShirt Calming Vest for Dogs"
 image: "https://images-na.ssl-images-amazon.com/images/P/B01FN4GW2M.01.LZZZZZZZ.jpg"
@@ -73,7 +72,7 @@ If your dog falls into any of these categories, this ThunderShirt is our pick fo
 
 For stormy evenings, fireworks, vet appointments, and long car trips, the **ThunderShirt for Dogs, Large, Platinum Sport - Dog Anxiety Relief Calming Vest** is our pick in this roundup. Its pressure wrap is a drug‑free option. If your dog's anxiety is severe, talk to your vet as well.
 
-**Rating: 4.3/5** (as of Apr 16, 2026)  
+**Amazon rating: 4.3/5** (as of Apr 16, 2026)  
 
 See the **[ThunderShirt Calming Vest for Dogs](https://www.amazon.com/dp/B01FN4GW2M?th=1&tag=happypetdc-20)** on Amazon.  
 

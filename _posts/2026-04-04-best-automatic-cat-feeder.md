@@ -12,7 +12,6 @@ species: cat
 tags: [automatic cat feeder]
 description: "This programmable feeder keeps your cat on schedule even when you're away."
 product_name: "PETLIBRO Automatic Cat Feeder 5G WiFi 5L"
-rating: 4.1
 affiliate_url: "https://www.amazon.com/dp/B09S8WMJY9?th=1&tag=happypetdc-20"
 product_short: "PETLIBRO WiFi Cat Feeder"
 image: "https://images-na.ssl-images-amazon.com/images/P/B09S8WMJY9.01.LZZZZZZZ.jpg"
@@ -98,4 +97,4 @@ The [PETLIBRO WiFi Cat Feeder](https://www.amazon.com/dp/B09S8WMJY9?th=1&tag=hap
 
 The [PETLIBRO WiFi Cat Feeder](https://www.amazon.com/dp/B09S8WMJY9?th=1&tag=happypetdc-20) stands out among automatic cat feeders at a budget price. Its 5G WiFi connectivity, precise portion control, dual power supply, and hygienic stainless steel bowl make it a convenient tool for scheduled feeding. It lacks a camera for visual monitoring. For scheduled, measured meals, our pick is the [PETLIBRO WiFi Cat Feeder](https://www.amazon.com/dp/B09S8WMJY9?th=1&tag=happypetdc-20).
 
-**Rating: 4.1/5** (as of Oct 17, 2026)
+**Amazon rating: 4.1/5** (as of Oct 17, 2026)

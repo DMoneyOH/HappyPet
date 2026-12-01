@@ -12,7 +12,6 @@ species: dog
 tags: [dog beds large breeds]
 description: "A 7-inch memory foam orthopedic bed for large dogs, with a washable cover and a waterproof liner."
 product_name: "Barker Beds Large Orthopedic Dog Bed 7in Memory Foam"
-rating: 4.7
 affiliate_url: "https://www.amazon.com/dp/B0GRBXBPXH?th=1&tag=happypetdc-20"
 product_short: "Barker Beds Orthopedic Dog Bed"
 image: "https://bigbarker.com/cdn/shop/files/HeadRest_7inch-Giant_CharcoalGrey_100_20_9ebbc3e7-d8a3-49bb-8db6-ea1d0d41a8bd.jpg"
@@ -83,4 +82,4 @@ Finally, if you value **easy cleaning and hygiene**, the removable, washable cov
 
 After weighing the build details, the [Barker Beds Orthopedic Dog Bed](https://www.amazon.com/dp/B0GRBXBPXH?th=1&tag=happypetdc-20) stands out as a premium option for large dog breeds requiring superior orthopedic support. It is an investment, and its thick foam, waterproof liner and washable cover are why it is our pick for a large dog.
 
-**Rating: 4.7/5** (as of Oct 17, 2026)
+**Amazon rating: 4.7/5** (as of Oct 17, 2026)
