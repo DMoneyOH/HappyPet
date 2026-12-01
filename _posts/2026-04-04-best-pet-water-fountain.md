@@ -82,7 +82,7 @@ A **multi-pet household** with both cats and dogs is the main fit. Its large cap
 
 If you own **large dog breeds** like German Shepherds, Great Danes, or Bernese Mountain Dogs, the 168-ounce capacity of the [PetSafe Drinkwell Platinum Pet Fountain 168oz](https://www.amazon.com/dp/B000L3XYZ4?th=1&tag=happypetdc-20) holds far more than a standard bowl.
 
-This fountain also suits **pets who are picky about drinking still water** or who keep trying to drink from the faucet, since it offers a free-falling stream. If you're worried about how much your pet drinks, ask your vet.
+This fountain also suits **pets who are picky about drinking still water** or who keep trying to drink from the faucet, since it offers a free-falling stream. If you're worried about how much your pet drinks, ask your vet. For a cat, wet food is another way to add water, and our [wet cat food comparison](/food/best-wet-cat-food/) covers four.
 
 Finally, consider this model if you want a **budget-friendly, large-capacity pet water fountain**. It offers many premium features – like filtration and a continuous flow – without the higher price tag of stainless steel alternatives. It’s an entry point into pet fountains. While you're sorting out their water, you might also consider [automatic cat feeders](/feeding/best-automatic-cat-feeder/) to manage their food intake too!
 

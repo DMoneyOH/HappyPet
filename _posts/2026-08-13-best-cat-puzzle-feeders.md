@@ -26,7 +26,7 @@ Your cat clears the bowl in under a minute, then paces the kitchen looking for t
 
 ## Quick picks
 
-A feeder that fits your cat's skill level beats a complicated maze it abandons by day two. The best cat puzzle feeder for your home depends on how food-motivated your cat runs and how much scattered kibble you can tolerate on the floor.
+A feeder that fits your cat's skill level beats a complicated maze it abandons by day two. The best cat puzzle feeder for your home depends on how food-motivated your cat runs and how much scattered kibble you can tolerate on the floor. For a puzzle board next to other kinds of play, see our [interactive cat toys](/toys/best-interactive-cat-toys/).
 
 ### Featured pick: Catit Senses 2.0 Multi Feeder, Interactive Cat Toys
 
@@ -64,7 +64,7 @@ Doc & Phoebe's Indoor Hunting Cat Feeder takes a different route. You fill sever
 
 Match the puzzle to the cat, not the other way around. A food-obsessed cat bulldozes through an easy feeder and needs a harder design to stay challenged, while a timid or senior cat quits fast when the openings feel like work. Start easy and raise the difficulty as your cat gains confidence, and drop back a level if she walks away hungry for a couple of days.
 
-Think about the food you plan to use. Dry kibble rolls and drops cleanly through most puzzle feeders, but wet food gums up the channels and turns cleaning into a chore. If your cat eats mostly wet food, a puzzle feeder works better for treats and dry snacks than for the main meal.
+Think about the food you plan to use. Dry kibble rolls and drops cleanly through most puzzle feeders, but wet food gums up the channels and turns cleaning into a chore. If your cat eats mostly [wet food](/food/best-wet-cat-food/), a puzzle feeder works better for treats and dry snacks than for the main meal.
 
 Cleaning decides whether a feeder stays in the rotation or ends up in a cupboard. Units with deep narrow channels trap crumbs and oils, so look for one you can rinse quickly or drop in the dishwasher when daily washing sounds like too much. The best cat puzzle feeder is the one your cat actually uses, and a grimy feeder you dread cleaning gets used less.
 

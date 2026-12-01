@@ -66,7 +66,7 @@ Start with whether your dog needs a coat at all. Thick double-coated breeds hand
 
 Next, think about weather. Dry cold calls for warmth. Wet cold calls for a waterproof shell, because damp fur pulls heat away from your dog's body fast. If your winters bring more slush than snow, put waterproofing at the top of your list.
 
-Fit matters more than any feature. Measure from the base of the neck to the base of the tail, then around the widest part of the chest. A good coat covers the back and chest without pinching behind the front legs. Too loose and it slides around; too tight and your dog walks stiffly.
+Fit matters more than any feature. If you're also fitting a collar on a small dog, our [small dog collars guide](/collars/best-dog-collars-small-breeds/) shows how to measure the neck. Measure from the base of the neck to the base of the tail, then around the widest part of the chest. A good coat covers the back and chest without pinching behind the front legs. Too loose and it slides around; too tight and your dog walks stiffly.
 
 Check closures and the leash setup. A leash hole lets you keep a harness on under the coat, which saves a lot of fumbling with cold fingers. Easy fasteners help if your dog squirms.
 
