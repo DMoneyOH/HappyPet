@@ -52,12 +52,12 @@ Purina Pro Plan Dental Chews are affordable and easy to find.
 Virbac C.E.T. Dental Chews can be a bit expensive.
 
 ## Comparison Table
-| Product | Best For | Price Range | Chew Time | Check price |
-| --- | --- | --- | --- | --- |
-| Greenies Original Regular Natural Dental Dog Treats | Daily dental routine | $$ | Moderate | [On Amazon](https://www.amazon.com/dp/B006W6YHHI?th=1&tag=happypetdc-20) |
-| OraVet Dental Chews | Delmopinol, per OraVet | $$$ | Long | - |
-| Purina Pro Plan Dental Chews | See section below | $ | Quick | - |
-| Virbac C.E.T. Dental Chews | See section below | $$ | Moderate | - |
+| Product | Best For | Chew Time | Check price |
+| --- | --- | --- | --- |
+| Greenies Original Regular Natural Dental Dog Treats | Daily dental routine | Moderate | [On Amazon](https://www.amazon.com/dp/B006W6YHHI?th=1&tag=happypetdc-20) |
+| OraVet Dental Chews | Delmopinol, per OraVet | Long | - |
+| Purina Pro Plan Dental Chews | See section below | Quick | - |
+| Virbac C.E.T. Dental Chews | See section below | Moderate | - |
 
 ## Buying Guide
 When choosing dog dental chews, keep a few things in mind. First, consider your dog's individual needs and preferences. If your dog has sensitive teeth or gums, you may want to opt for a softer, more gentle chew. If your dog is prone to swallowing large chunks of food, you may want to choose a chew that's designed to break down easily. the guide to [puppy training pads](https://happypetproductreviews.com/training/best-puppy-training-pads/) is also worth a look for housebreaking tips. Additionally, think about your budget and how much you're willing to spend on dental chews. Some options can be quite pricey, while others are more affordable. Finally, consider the ingredients and materials used in the chews. Look for natural, non-toxic ingredients.
