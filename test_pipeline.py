@@ -14543,11 +14543,16 @@ class _MiniLiquid:
             return token[1:-1]
         if re.fullmatch(r"-?\d+", token):
             return int(token)
-        m = re.fullmatch(r"\((\d+)\.\.(\d+)\)", token)
+        m = re.fullmatch(r"\((\d+)\.\.(\w+)\)", token)
         if m:
-            return list(range(int(m.group(1)), int(m.group(2)) + 1))
+            return list(range(int(m.group(1)), int(self._value(m.group(2))) + 1))
         if token in ("true", "false", "nil"):
             return {"true": True, "false": False, "nil": None}[token]
+        indexed = re.fullmatch(r"(\w+)\[(\w+)\]", token)
+        if indexed:
+            # name[index], as Liquid reads it: index is a number or a variable.
+            seq, at = self._value(indexed.group(1)), self._value(indexed.group(2))
+            return seq[at] if isinstance(seq, list) and 0 <= at < len(seq) else None
         val = self.ctx
         for key in token.split("."):
             if isinstance(val, dict):
@@ -14575,6 +14580,10 @@ class _MiniLiquid:
                 val = str(args[0]) + ("" if val is None else str(val))
             elif name == "plus":
                 val = int(val) + int(args[0])
+            elif name == "minus":
+                val = int(val) - int(args[0])
+            elif name == "modulo":
+                val = int(val) % int(args[0])  # Liquid raises on 0, as Python does
             elif name == "where":
                 val = [x for x in (val or []) if x.get(args[0]) == args[1]]
             elif name == "default":
@@ -14600,8 +14609,9 @@ class _MiniLiquid:
 
 class TestRelatedReviews(unittest.TestCase):
     """Every post page links 3-4 other reviews: a home-page buying guide in the
-    same topic, then one for the same animal, then any post in the same topic,
-    then the same animal, then the newest. Rendered from the include's real text against the
+    same topic, then guides for the same animal (walking home_guides.json from
+    a per-page offset, wrapping), then any post in the same topic, then the
+    same animal, then the newest. Rendered from the include's real text against the
     real _posts front matter, in the order Jekyll hands site.posts to Liquid
     (Document#<=> sorts by date then path; site.posts is that, reversed)."""
 
@@ -14683,13 +14693,63 @@ class TestRelatedReviews(unittest.TestCase):
             others = [d for d in self.posts if d["url"] != page["url"]]
             guides = [d for d in others if d["slug"] in self.guides]
             want = [d for d in guides if d["categories"][0] == page["categories"][0]]
-            want += [d for d in guides if d not in want and animal(page, d)]
+            start = len(page["slug"]) % len(self.guides)
+            rotated = self.guides[start:] + self.guides[:start]
+            by_slug = {d["slug"]: d for d in guides}
+            want += [by_slug[s] for s in rotated
+                     if s in by_slug and by_slug[s] not in want and animal(page, by_slug[s])]
             want += [d for d in others if d not in want and d["categories"][0] == page["categories"][0]]
             want += [d for d in others if d not in want and animal(page, d)]
             want += [d for d in others if d not in want]
             with self.subTest(post=page["url"]):
                 self.assertEqual(self._links(page["url"]),
                                  [d["url"] for d in want[:self.MAX_LINKS]])
+
+    def test_every_listed_guide_is_linked_from_a_page_of_its_animal(self):
+        """Pass 2 starts at a per-page offset into the guide list, so no guide
+        is left to the newest-first order: each one gets at least one link
+        from a page of its own animal (a "both" page counts for either)."""
+        linked_from = {s: [] for s in self.guides}
+        for page in self.posts:
+            for href in self._links(page["url"]):
+                target = self.by_url[href]
+                if target["slug"] in linked_from:
+                    linked_from[target["slug"]].append(page)
+        for slug in self.guides:
+            guide = next(d for d in self.posts if d["slug"] == slug)
+            same_animal = [p for p in linked_from[slug]
+                           if "both" in (p["species"], guide["species"]) or p["species"] == guide["species"]]
+            with self.subTest(guide=slug):
+                self.assertTrue(same_animal, f"no page of its animal links to {slug}")
+
+    def test_pages_of_one_animal_do_not_all_show_the_same_guides(self):
+        """The newest-first order showed every dog page the same four dog
+        guides. Pages of one animal now differ in which guides pass 2 picks."""
+        for species in ("cat", "dog"):
+            picks = set()
+            for page in self.posts:
+                if page["species"] == species and page["slug"] not in self.guides:
+                    picks.add(tuple(u for u in self._links(page["url"])
+                                    if self.by_url[u]["slug"] in self.guides))
+            with self.subTest(species=species):
+                self.assertGreater(len(picks), 3, picks)
+
+    def test_pass_two_starts_at_the_slug_offset_and_wraps(self):
+        """Hand-built site, three guides, so the expected order is a literal:
+        a slug of length 5 starts at entry 5 % 3 = 2 and wraps to 0 and 1."""
+        def post(slug, topic):
+            return {"title": slug, "species": "cat", "image": None, "categories": [topic],
+                    "slug": slug, "url": f"/{topic}/{slug}/"}
+        guides = ["g-one", "g-two", "g-three"]
+        # Distinct topics, so passes 1 and 3 match nothing for the page.
+        posts = [post("g-one", "a"), post("g-two", "b"), post("g-three", "c"), post("pagee", "d")]
+        site = {"posts": posts, "baseurl": "", "static_files": [],
+                "data": {"categories": {"topics": []}, "home_guides": {"slugs": guides}}}
+        page = posts[3]
+        self.assertEqual(len(page["slug"]) % len(guides), 2)
+        html = _MiniLiquid(self.source).render({"site": site, "page": page})
+        self.assertEqual(re.findall(r'<a [^>]*href="([^"]+)"', html),
+                         ["/c/g-three/", "/a/g-one/", "/b/g-two/"])
 
     def test_a_guide_in_the_same_topic_is_picked_first(self):
         """The topic's guide leads the block even when newer guides for the
