@@ -22,7 +22,7 @@ customer_summary_read_on: 2026-10-29
 **Quick pick:** For a medium dog (about 30 to 55 lb) near the water, start with the [VIVAGLORY Dog Life Vest on Amazon](https://www.amazon.com/dp/B01K4TUIBM?th=1&tag=happypetdc-20).
 {: .quick-pick}
 
-It only takes a few seconds at the water's edge for a confident retriever to turn into a struggling one. A game of fetch at the lake can go sideways the moment the current pulls back and the dog finds himself bobbing helplessly a few feet from the dock. A quick grab of the collar saves the day, and it's a reason to look for a safer solution before the next outing. Across the vests compared for this guide, the **[VIVAGLORY Dog Life Vest](https://www.amazon.com/dp/B01K4TUIBM?th=1&tag=happypetdc-20)** is our pick for water-loving dogs. Here's an in-depth look at why.
+It only takes a few seconds at the water's edge for a confident retriever to turn into a struggling one. A game of fetch at the lake can go sideways the moment the current pulls back and the dog finds himself bobbing helplessly a few feet from the dock. A quick grab of the collar saves the day, and it's a reason to look at a life vest before the next outing. Across the vests compared for this guide, the **[VIVAGLORY Dog Life Vest](https://www.amazon.com/dp/B01K4TUIBM?th=1&tag=happypetdc-20)** is our pick for water-loving dogs. Here's an in-depth look at why.
 
 ## Product Overview
 

@@ -57,7 +57,7 @@ Amazon's customer review summary, read Oct 29, 2026:
 
 ### KONG Comfort Padded Dog Collar
 
-What immediately stands out on the KONG Comfort Padded Dog Collar is the plush neoprene padding on the inside of the collar. For small dogs with delicate throats or those prone to skin irritation, this extra cushion makes a huge difference in comfort. The hardware includes a metal D-ring and buckle. The reflective stitching adds an important layer of visibility for early morning or late evening strolls. It's a slightly more premium option, but the added comfort and safety features make it a worthwhile investment for many.
+What immediately stands out on the KONG Comfort Padded Dog Collar is the plush neoprene padding on the inside of the collar. It's the pick here for a dog whose neck rubs easily. The hardware includes a metal D-ring and buckle. The reflective stitching adds an important layer of visibility for early morning or late evening strolls. It's a slightly more premium option, and the padding and reflective stitching are what you pay for.
 
 **Pros:**
 *   Soft neoprene padding provides superior comfort for sensitive necks.
@@ -105,7 +105,7 @@ Sometimes, simplicity and affordability are exactly what you need, and the Frisc
 
 ## Buying Guide: Choosing the Best Collar for Your Small Dog
 
-Selecting the right collar for your small dog involves more than just picking a pretty color. Their unique physiology requires careful consideration to ensure comfort, safety, and practicality. Here's what to check when choosing small dog collars:
+Selecting the right collar for your small dog involves more than just picking a pretty color. Here's what to check when choosing small dog collars:
 
 ### 1. Fit Comes First
 
@@ -115,7 +115,7 @@ This is the most critical factor. A collar that's too loose can allow your dog t
 
 The material of your dog's collar impacts both their comfort and the collar's longevity.
 *   **Nylon:** Most common, affordable, and durable. It's easy to clean and comes in a vast array of colors. Look for high-density nylon, like that used in the [Blueberry Florence Nylon Collar](https://www.amazon.com/dp/B00HWQNFF2?th=1&tag=happypetdc-20), for extra softness and durability.
-*   **Neoprene-Padded:** Excellent for dogs with sensitive skin or those who need extra cushioning. Neoprene is soft, water-resistant, and helps prevent chafing, as seen in the KONG Comfort Padded Collar.
+*   **Neoprene-Padded:** Extra cushioning between the collar and the neck. Neoprene is soft and water-resistant, as seen in the KONG Comfort Padded Collar.
 *   **Leather:** Classic and durable, often softening with age. However, good quality leather can be more expensive and may require more maintenance.
 *   **Reflective Materials:** For safety, especially if you walk your small dog in low light conditions, look for collars with reflective stitching or strips.
 
@@ -136,6 +136,6 @@ Beyond the fit, think about other safety elements. Reflective stitching is a big
 
 ## Final Thoughts
 
-Choosing the right collar for your small dog is an important decision for their comfort, safety, and your peace of mind. Remember, the best collar is one that fits perfectly, is comfortable for your dog, and suits their individual lifestyle.
+Choosing the right collar for your small dog comes down to fit. Remember, the best collar is one that fits perfectly, is comfortable for your dog, and suits their individual lifestyle.
 
 After all the comparisons, the confident pick is the [Blueberry Florence Nylon Collar](https://www.amazon.com/dp/B00HWQNFF2?th=1&tag=happypetdc-20). Whichever collar you choose, check the fit with the two-finger rule.

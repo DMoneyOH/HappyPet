@@ -28,7 +28,7 @@ Choosing the best cat carrier for travel isn't a decision to take lightly. A poo
 
 ## What to Look For
 
-Finding the ideal cat carrier involves balancing several key factors. The key considerations break down the most important considerations to help you make an informed choice that puts your cat's comfort and safety first.
+Finding the ideal cat carrier involves balancing several key factors. The key considerations break down the most important considerations to help you make an informed choice.
 
 ### Size Matters
 
@@ -79,7 +79,7 @@ Amazon's customer review summary, read Oct 28, 2026:
 Even with the best intentions, simple mistakes can turn a carrier experience sour. Here is how to avoid the common pitfalls.
 
 1.  **Buying the Wrong Size:** As mentioned above, getting the size right matters. A carrier that's too small is cruel, and one that's too large can be dangerous. Always measure your cat and compare it to the carrier's interior dimensions, not just the exterior.
-2.  **Only Using the Carrier for Vet Visits:** If the only time your cat sees their carrier is when they're being taken to the vet for shots or an unpleasant procedure, they'll quickly associate it with fear and negativity. Leave the carrier out in your home, with the door open and a comfy blanket inside. Toss treats or toys into it. Make it a safe, familiar den, not just a travel prison. This positive association is key for stress-free cat carrier travel.
+2.  **Only Using the Carrier for Vet Visits:** If the only time your cat sees their carrier is on the way to the vet, the carrier only ever means a vet trip. Leave the carrier out in your home, with the door open and a comfy blanket inside. Toss treats or toys into it. Make it a familiar den, not just a travel box.
 3.  **Forgetting Hydration and Sustenance for Longer Trips:** For journeys longer than a few hours, your cat will need access to water, and possibly food. Many carriers have small pockets where you can stash collapsible bowls or a small bag of treats. For extended travel, consider setting up an [automatic feeder](/feeding/best-automatic-cat-feeder/) for travel once you arrive at your destination.
 4.  **Not Checking Airline Requirements:** If you plan to fly with your cat, *always* double-check the specific dimensions and requirements of your chosen airline, both for in-cabin and cargo travel. These rules can vary significantly between carriers and change without much notice. Don't assume your carrier will fit just because it's labeled "airline approved". Verify it.
 
@@ -107,6 +107,6 @@ Acclimation is key. Positive association with the carrier beforehand makes a hug
 
 ## Ready for Your Next Adventure?
 
-Choosing the right cat carrier is an investment in your cat's well-being and your own peace of mind. It's not just about getting from point A to point B; it's about making that journey as comfortable, safe, and stress-free as possible. By considering factors like size, material, ventilation, and security, and by taking the time to acclimate your cat to their carrier, you're setting yourself up for success.
+By considering factors like size, material, ventilation, and security, and by taking the time to acclimate your cat to their carrier, you're setting yourself up for success.
 
 Don't wait until the last minute before a trip to find the perfect carrier. Start now, make it a positive experience, and you'll both be ready for whatever adventures lie ahead. For vet visits, car rides and cabin flights, the [Sherpa Original Deluxe Travel Pet Carrier](https://www.amazon.com/dp/B000FLETX8?th=1&tag=happypetdc-20) is our pick. Happy travels!

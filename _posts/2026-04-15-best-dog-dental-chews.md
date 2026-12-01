@@ -49,7 +49,7 @@ OraVet Dental Chews use delmopinol, which OraVet says forms a barrier on teeth a
 Purina Pro Plan Dental Chews are affordable and easy to find.
 
 #### Virbac C.E.T. Dental Chews
-Virbac C.E.T. Dental Chews are designed to reduce tartar and plaque. However, they can be a bit expensive.
+Virbac C.E.T. Dental Chews can be a bit expensive.
 
 ## Comparison Table
 | Product | Best For | Price Range | Chew Time | Check price |

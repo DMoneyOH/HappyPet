@@ -92,7 +92,7 @@ Give it time, even when the waiting feels long. Judge the result after a full re
 
 Rule out the vet first. It's the unglamorous step, and it matters. Sudden spraying or aggression can point to pain or a urinary problem. A diffuser can't fix those, and a vet visit costs less than months of refills that never help.
 
-Pair it with other changes. A diffuser is one part of the plan, and your pet's daily setup matters just as much. For small dogs that get worked up on walks, a well-fitted collar helps; these [dog collars small breeds](https://happypetproductreviews.com/collars/best-dog-collars-small-breeds/) picks cover lightweight options that won't rub. Add a predictable routine and a quiet retreat spot, and the diffuser has a better shot at working.
+Pair it with other changes. A diffuser is one part of the plan, and your pet's daily setup matters just as much. For a small dog that gets worked up on walks, start with a collar that fits. Our [small dog collars](https://happypetproductreviews.com/collars/best-dog-collars-small-breeds/) guide covers lightweight options. Add a predictable routine and a quiet retreat spot too.
 
 Watch the refill cost. Pheromone diffusers run on refills, and those keep coming. Factor that ongoing purchase into your budget before you commit to any calming diffuser for pets.
 

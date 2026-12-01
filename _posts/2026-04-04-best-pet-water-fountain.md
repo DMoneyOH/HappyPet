@@ -51,7 +51,7 @@ The **multiple drinking levels and the free-falling stream** also deserve credit
 
 The **dual filtration system** is another big win. The activated carbon filter removes bad tastes and odors, while the foam filter catches hair, debris, and food particles. The filters are there to keep the water cleaner between changes.
 
-Finally, the **overall ease of cleaning (mostly!)** adds to its appeal. There are some caveats later on, the fact that most of the plastic components are dishwasher-safe makes routine cleaning much less of a chore. Disassembling the unit is straightforward, and being able to pop the main reservoir and lid into the dishwasher saves a lot of scrubbing time. This design choice is a huge time-saver and encourages more regular cleaning, which is essential for preventing biofilm buildup and keeping the water fresh.
+Finally, the **overall ease of cleaning (mostly!)** adds to its appeal. There are some caveats later on, the fact that most of the plastic components are dishwasher-safe makes routine cleaning much less of a chore. Disassembling the unit is straightforward, and being able to pop the main reservoir and lid into the dishwasher saves a lot of scrubbing time. This design choice is a huge time-saver.
 
 ## What Could Be Better
 
