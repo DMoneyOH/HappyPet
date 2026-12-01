@@ -52,6 +52,7 @@ Purina Pro Plan Dental Chews are affordable and easy to find.
 Virbac C.E.T. Dental Chews can be a bit expensive.
 
 ## Comparison Table
+
 | Product | Best For | Chew Time | Check price |
 | --- | --- | --- | --- |
 | Greenies Original Regular Natural Dental Dog Treats | Daily dental routine | Moderate | [On Amazon](https://www.amazon.com/dp/B006W6YHHI?th=1&tag=happypetdc-20) |
