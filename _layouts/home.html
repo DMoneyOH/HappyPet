@@ -51,6 +51,44 @@ layout: default
 </section>
 
 {%- comment -%}
+  Buying guides listed by hand in _data/home_guides.json, so the strongest
+  guides sit on the first screens instead of behind "Show more" in the
+  newest-first list below. Same card as the "More reviews" box under a post
+  (_includes/related-reviews.html), titled with the post's own title. Loop
+  variables are hg_-prefixed: Liquid assigns are global, and the list below
+  uses `post`. test_pipeline.py::TestHomeGuides checks the data.
+{%- endcomment -%}
+<section class="guides" aria-labelledby="guides-heading">
+  <div class="wrap">
+  <h2 id="guides-heading" class="related-heading">Start with a buying guide</h2>
+  <ul class="related-list">
+    {%- for hg_slug in site.data.home_guides.slugs -%}
+      {%- for hg_post in site.posts -%}
+        {%- if hg_post.slug == hg_slug -%}
+          {%- assign hg_topic = hg_post.categories | first -%}
+          {%- assign hg_label = site.data.categories.topics | where: "slug", hg_topic | first -%}
+          {%- assign hg_thumb = "/assets/images/thumbs/" | append: hg_post.slug | append: ".jpg" -%}
+          {%- assign hg_thumb_file = site.static_files | where: "path", hg_thumb | first %}
+    <li class="related-card">
+      <a href="{{ hg_post.url | prepend: site.baseurl }}">
+        {%- if hg_thumb_file %}
+        <img src="{{ site.baseurl }}{{ hg_thumb }}" alt="" width="800" height="600" loading="lazy" decoding="async">
+        {%- elsif hg_post.image %}
+        <img src="{{ hg_post.image }}" alt="" loading="lazy" decoding="async">
+        {%- endif %}
+        <span class="eyebrow">{{ hg_label.label | default: hg_topic }}</span>
+        <span class="related-title">{{ hg_post.title }}</span>
+      </a>
+    </li>
+          {%- break -%}
+        {%- endif -%}
+      {%- endfor -%}
+    {%- endfor %}
+  </ul>
+  </div>
+</section>
+
+{%- comment -%}
   Two axes, both live at once. Species is the strongest filter this audience
   has — a cat owner does not want a dog pool — so it stays permanent and is
   never traded for the use-case row underneath it.
