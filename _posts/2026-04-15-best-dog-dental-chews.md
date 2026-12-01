@@ -23,15 +23,13 @@ customer_summary_read_on: 2026-10-28
 Dental chews are treats made to be chewed rather than gulped. Where a maker says what its chew does to plaque or tartar, we quote the maker and say so. Greenies Original is our pick for a once-a-day chew. It comes in sizes by dog weight. OraVet takes a different approach: OraVet says its delmopinol forms a barrier that keeps bacteria from attaching to teeth. Whichever chew you buy, it adds to brushing and your vet's dental care. It doesn't replace them.
 
 ## Quick Picks
-There are a lot of dog dental chews out there, and this guide narrows them to four picks. Whether you want a natural, easy-to-digest treat or a sturdier chew to keep your dog occupied, this guide covers it.
+There are a lot of dog dental chews out there, and this guide narrows them to four picks. Whether you want a natural treat or a sturdier chew to keep your dog occupied, this guide covers it.
 
 ### Featured Pick: [Greenies Original Dental Dog Treats](https://www.amazon.com/dp/B006W6YHHI?th=1&tag=happypetdc-20)
 Greenies Original Regular Natural Dental Dog Treats are rated 4.8/5 on Amazon (as of Apr 8, 2026) and are our pick. Here are some pros and cons to consider:
-* Low calorie and easy to digest
 * Made to reduce tartar and plaque, the maker says
 * Made with natural ingredients
 * Can be expensive, with a price tag of $36.97 (as of Apr 8, 2026)
-* May not be suitable for dogs with sensitive stomachs
 
 <!-- amazon-review-summary -->
 
@@ -51,7 +49,7 @@ OraVet Dental Chews use delmopinol, which OraVet says forms a barrier on teeth a
 Purina Pro Plan Dental Chews are affordable and easy to find.
 
 #### Virbac C.E.T. Dental Chews
-Virbac C.E.T. Dental Chews are designed to reduce tartar and plaque. However, they can be a bit expensive, and may not be suitable for dogs with severe dental problems.
+Virbac C.E.T. Dental Chews are designed to reduce tartar and plaque. However, they can be a bit expensive.
 
 ## Comparison Table
 | Product | Best For | Price Range | Chew Time | Check price |

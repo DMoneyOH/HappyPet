@@ -44,7 +44,7 @@ These need you, at least part of the time:
 
 ### Featured Pick: [Chuckit! Ultra Ball (2-pack)](https://www.amazon.com/dp/B000F4AVPA?th=1&tag=happypetdc-20)
 
-The Chuckit! Ultra Ball is a rubber fetch ball, not a puzzle toy, let's be clear about that upfront. What makes it "interactive" is how it behaves: the bounce is unpredictable enough that dogs can't just sit and wait for it, and the high-visibility orange color means it works in tall grass and water.
+The Chuckit! Ultra Ball is a rubber fetch ball, not a puzzle toy. What makes it "interactive" is how it behaves: the bounce is unpredictable enough that dogs can't just sit and wait for it, and the high-visibility orange color means it works in tall grass and water.
 
 It requires your participation. If you're looking for something that occupies your dog independently, this isn't it.
 
@@ -181,7 +181,7 @@ Technically a chew toy, but the hollow center takes treats, peanut butter or fro
 
 **Chew level:** Match the material to how your dog actually plays, not how you hope they'll play.
 
-**Food motivation:** Treat dispensers only work well if your dog is motivated enough to work for food. Some dogs, particularly anxious or distracted ones, won't engage consistently. If your dog tends to leave food in their bowl, a treat dispenser may frustrate more than engage.
+**Food motivation:** Treat dispensers only work well if your dog is motivated enough to work for food. Some dogs won't engage consistently. If your dog tends to leave food in their bowl, a treat dispenser may frustrate more than engage.
 
 **Puzzle difficulty:** Puzzle toys run from beginner boards with flaps and sliders to rotating, multi-step designs. Start a new solver on an easy one like the Trixie Activity Flip Board so the dog learns cause and effect without frustration, then move up to something like the Nina Ottosson Dog Tornado once the easy one gets solved in minutes.
 
@@ -191,4 +191,4 @@ Technically a chew toy, but the hollow center takes treats, peanut butter or fro
 
 The [Chuckit! Ultra Ball](https://www.amazon.com/dp/B000F4AVPA?th=1&tag=happypetdc-20) is the easiest recommendation for active dogs who love fetch. For a dog that has to keep itself busy, start with the [Kong Wobbler](https://www.amazon.com/dp/B003ALMW0M?th=1&tag=happypetdc-20). The others are solid options once you know what your specific dog responds to.
 
-None of these are magic solutions, a bored dog with the wrong toy will find something else to chew. But matched to the right dog, these all earn their place.
+None of these are magic solutions. A bored dog with the wrong toy will find something else to chew. But matched to the right dog, these all earn their place.

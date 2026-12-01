@@ -57,21 +57,21 @@ Amazon's customer review summary, read Oct 28, 2026:
 
 ### K&H outdoor elevated dog bed
 
-The K&H Outdoor Elevated Dog Bed leans into rough weather. Its mesh center breathes much like the Coolaroo, and the trim tends to resist fraying when a dog claws at the edges. The tradeoff shows up in setup, since the legs can feel fiddly to seat, and the largest sizes take up real floor space indoors.
+The K&H Outdoor Elevated Dog Bed leans into rough weather. Its mesh center breathes much like the Coolaroo. The tradeoff shows up in setup, since the legs can feel fiddly to seat, and the largest sizes take up real floor space indoors.
 
 ### Simple Trending elevated dog bed
 
-The Simple Trending Elevated Dog Bed keeps things basic and cheap. The raised cot lifts a dog off hot pavement, and the surface wipes down without much effort. It works well for small and medium dogs who do not test every seam. Check the weight limit for a large or strong dog; the frame suits lighter animals better. For a spare bed or a first cot, it does the job.
+The Simple Trending Elevated Dog Bed keeps things basic and cheap. The raised cot lifts a dog off hot pavement, and the surface wipes down without much effort. It works well for small and medium dogs who do not test every seam. Check the listing's weight limit for a large or strong dog. For a spare bed or a first cot, it does the job.
 
 ## What to look for in a raised bed
 
-Picking the best elevated dog bed comes down to the frame and the surface, with size close behind. Start with the frame. Steel lasts longer than plastic and handles a heavier dog without bowing, though plastic saves weight if you move the bed around a lot. Check the stated weight rating against your dog and add a margin, since a frame near its limit tends to sag over time.
+Picking the best elevated dog bed comes down to the frame and the surface, with size close behind. Start with the frame, steel or plastic. Plastic saves weight if you move the bed around a lot. Check the stated weight rating against your dog and add a margin, since a frame near its limit tends to sag over time.
 
 The surface matters just as much. A tight woven or mesh top lets air through and dries fast after a rinse. Loose fabric sags, so look for a top that pulls drum-tight across the frame.
 
 Measure your dog nose to tail and add a few inches before you settle on a size. A cramped bed pushes a dog to sleep half on the floor, which defeats the purpose. Think about where the bed lives, too. An outdoor cot needs UV-stable fabric and rustproof legs, while an indoor bed can trade weatherproofing for a softer feel. If your dog likes to sprawl on a cool floor indoors, our [dog cooling mat](https://happypetproductreviews.com/beds/best-dog-cooling-mat/) guide covers the other option.
 
-Cleaning deserves a thought before you buy. A woven or mesh top rinses off with a garden hose and dries in the sun, so hair and mud never build up. Fabric that snaps back onto the frame with clips makes the job faster, since you can pop the top off, spray it down, and clip it back on. Skip beds with padded covers that need a washing machine if your dog spends most of the day outdoors, because those covers hold odor and take hours to dry. A bed that stays clean with little effort is a bed your dog actually keeps using.
+Cleaning deserves a thought before you buy. A woven or mesh top rinses off with a garden hose and dries in the sun, so hair and mud never build up. Fabric that snaps back onto the frame with clips makes the job faster, since you can pop the top off, spray it down, and clip it back on. Skip beds with padded covers that need a washing machine if your dog spends most of the day outdoors, because those covers take hours to dry. A bed that stays clean with little effort is a bed your dog actually keeps using.
 
 ## How the three compare
 

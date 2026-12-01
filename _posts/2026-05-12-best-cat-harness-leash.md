@@ -52,7 +52,7 @@ Amazon's customer review summary, read Oct 28, 2026:
 
 ## Buying Guide  
 
-Choosing the **best cat harness and leash** isn’t just about picking the cheapest option. First, consider the fit. A harness should sit snugly around the chest without pinching; adjustable straps are essential because cats grow quickly and weight can fluctuate. Look for a design that distributes pressure evenly—most reputable models use a figure‑eight or H‑style layout to avoid strain on the neck.  
+Choosing the **best cat harness and leash** isn’t just about picking the cheapest option. First, consider the fit. A harness should sit snugly around the chest without pinching; adjustable straps are essential because cats grow quickly and weight can fluctuate. Look for a design that distributes pressure evenly. Most reputable models use a figure‑eight or H‑style layout to avoid strain on the neck.  
 
 Second, think about escape resistance. Cats are notorious escape artists; a double‑loop or secure buckle system reduces the chance of a sudden slip. Materials matter, too. Soft, breathable fabrics prevent chafing, while sturdy stitching holds up to repeated use. If you plan on venturing into low‑light areas, a reflective element or bright color (like our featured green set) adds an extra safety layer.  
 

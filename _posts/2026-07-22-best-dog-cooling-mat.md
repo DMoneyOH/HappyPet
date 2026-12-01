@@ -56,13 +56,13 @@ The Vivifying Cooling Blanket takes a softer shape, closer to a flexible blanket
 
 ### Rywell dog cooling mat 2.0
 
-The Rywell Dog Cooling Mat 2.0 runs the largest of the three, aimed squarely at big breeds who dwarf a standard pad. The thicker gel layer tends to hold its cool feel a touch longer between resets, which helps on the hottest afternoons. All that room adds bulk, though. The mat weighs more and eats up real floor space, so it stays home rather than folding into a bag for a day trip or a weekend away.
+The Rywell Dog Cooling Mat 2.0 runs the largest of the three, aimed squarely at big breeds who dwarf a standard pad. Its gel layer is thicker. All that room adds bulk, though. The mat weighs more and eats up real floor space, so it stays home rather than folding into a bag for a day trip or a weekend away.
 
 ## Buying guide
 
 Size comes first. A mat that leaves half your dog on the bare floor wastes its own purpose, so measure your dog lying flat on one side and add a few inches of margin. Backing matters almost as much. A mat that skates across tile turns into a chew toy or a daily frustration, and the non-slip grip on a decent pad anchors it where you set it down.
 
-Look at how the mat cools. Gel pads need no power and no freezer, and they reset on their own, which suits most schedules. They do feel firm underfoot, so a dog raised on a plush bed may sulk for a few days before accepting one. Washability decides how long you tolerate the thing living in your house. A mat you can wipe or rinse survives muddy season; a mat that stains and traps odor gets exiled to the garage by August.
+Look at how the mat cools. Gel pads need no power and no freezer, which suits most schedules. They do feel firm underfoot, so a dog raised on a plush bed may sulk for a few days before accepting one. Washability decides how long you tolerate the thing living in your house. A mat you can wipe or rinse survives muddy season; a mat that stains and traps odor gets exiled to the garage by August.
 
 Think about where the mat will live. A pad parked by the back door faces different wear than one tucked inside a crate or tossed in the trunk. If your dog runs small, the same care you put into gear like [dog collars small breeds](https://happypetproductreviews.com/collars/best-dog-collars-small-breeds/) applies to a mat: fit beats flash every time. The best dog cooling mat for a toy breed is not the same broad slab that serves a mastiff, and buying up a size to be safe usually just gives your dog cold floor to avoid. If your dog would rather sleep up off the floor, our [elevated dog beds](/beds/best-elevated-dog-beds/) compare three raised cots.
 

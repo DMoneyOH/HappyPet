@@ -67,7 +67,7 @@ Amazon's customer review summary, read Oct 28, 2026:
 
 ## Buying Guide  
 
-Choosing the **best calming treats for dogs** involves more than just scanning a list of ingredients. First, consider the source of your dog’s stress. Is it a short‑term trigger like fireworks, or a chronic issue such as separation anxiety? For occasional spikes, look at treats built around herbs like chamomile or valerian. For daily stressors—think crowded streets, regular vet visits, or a new household member—look at supplements that pair an amino acid like L‑theanine or L‑tryptophan with a B vitamin such as thiamine, and ask your vet which fits.
+Choosing the **best calming treats for dogs** involves more than just scanning a list of ingredients. First, consider the source of your dog’s stress. Is it a short‑term trigger like fireworks, or a chronic issue such as separation anxiety? For occasional spikes, look at treats built around herbs like chamomile or valerian. For daily stressors (think crowded streets, regular vet visits, or a new household member), look at supplements that pair an amino acid like L‑theanine or L‑tryptophan with a B vitamin such as thiamine, and ask your vet which fits.
 
 Second, look at your dog’s size and dietary sensitivities. Smaller breeds often need a lower dose, and a soft chew may be more palatable than a hard tablet. Larger dogs sometimes require two chews per serving, so check the recommended dosage on the packaging. If your dog has a sensitive stomach, ask your vet before starting any calming chew.
 
@@ -77,4 +77,4 @@ Finally, weigh cost against frequency of use. A treat that lasts a month may see
 
 ## Closing  
 
-Calming your dog doesn’t have to involve a prescription or a major expense. The treats highlighted here—especially the **[NaturVet Quiet Moments Calming Chews](https://www.amazon.com/dp/B075SSR5CG?th=1&tag=happypetdc-20)**—are our picks for everyday jitters and one‑off stressful events. They are worth a try for mild stress; if your dog's anxiety runs deeper than that, talk to your vet rather than buying a bigger bag of chews.  
+Calming your dog doesn’t have to involve a prescription or a major expense. The treats highlighted here, especially the **[NaturVet Quiet Moments Calming Chews](https://www.amazon.com/dp/B075SSR5CG?th=1&tag=happypetdc-20)**, are our picks for everyday jitters and one‑off stressful events. They are worth a try for mild stress; if your dog's anxiety runs deeper than that, talk to your vet rather than buying a bigger bag of chews.  
