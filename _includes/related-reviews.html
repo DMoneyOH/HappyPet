@@ -1,12 +1,17 @@
 {%- comment -%}
   "More reviews" under every post: up to four other reviews, picked at build
-  time with no JavaScript. Three passes over site.posts (newest first):
-    1. the same topic (first category),
-    2. the same animal ("both" matches either way),
-    3. anything newest,
-  stopping at four. rr_seen holds "|url|" for the page itself and every pick,
-  so a post never links to itself or twice. The pipes keep one URL from
-  matching inside another.
+  time with no JavaScript. Five passes over site.posts (newest first):
+    1. a buying guide (a slug in _data/home_guides.json) in the same topic
+       (first category),
+    2. a buying guide for the same animal ("both" matches either way),
+    3. the same topic,
+    4. the same animal,
+    5. anything newest,
+  stopping at four. Passes 1 and 2 put the guides we want to rank ahead of
+  newer posts, so an older guide still collects internal links; the topic
+  guide goes first so a species match cannot crowd it out. rr_seen holds
+  "|url|" for the page itself and every pick, so a post never links to itself
+  or twice. The pipes keep one URL from matching inside another.
 
   Variables are rr_-prefixed: Liquid assigns are global, and this include must
   not overwrite anything post.html set (category_label, thumb_path...).
@@ -17,16 +22,24 @@
 {%- assign rr_seen = "|" | append: page.url | append: "|" -%}
 {%- assign rr_count = 0 -%}
 {%- capture rr_cards -%}
-{%- for rr_pass in (1..3) -%}
+{%- for rr_pass in (1..5) -%}
   {%- for rr_post in site.posts -%}
     {%- if rr_count >= 4 -%}{%- break -%}{%- endif -%}
     {%- assign rr_key = "|" | append: rr_post.url | append: "|" -%}
     {%- unless rr_seen contains rr_key -%}
       {%- assign rr_post_topic = rr_post.categories | first -%}
       {%- assign rr_match = false -%}
+      {%- assign rr_is_guide = false -%}
+      {%- if site.data.home_guides.slugs contains rr_post.slug -%}{%- assign rr_is_guide = true -%}{%- endif -%}
       {%- if rr_pass == 1 -%}
-        {%- if rr_post_topic == rr_topic -%}{%- assign rr_match = true -%}{%- endif -%}
+        {%- if rr_is_guide and rr_post_topic == rr_topic -%}{%- assign rr_match = true -%}{%- endif -%}
       {%- elsif rr_pass == 2 -%}
+        {%- if rr_is_guide -%}
+          {%- if page.species == "both" or rr_post.species == "both" or rr_post.species == page.species -%}{%- assign rr_match = true -%}{%- endif -%}
+        {%- endif -%}
+      {%- elsif rr_pass == 3 -%}
+        {%- if rr_post_topic == rr_topic -%}{%- assign rr_match = true -%}{%- endif -%}
+      {%- elsif rr_pass == 4 -%}
         {%- if page.species == "both" or rr_post.species == "both" or rr_post.species == page.species -%}{%- assign rr_match = true -%}{%- endif -%}
       {%- else -%}
         {%- assign rr_match = true -%}

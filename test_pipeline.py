@@ -14599,8 +14599,9 @@ class _MiniLiquid:
 
 
 class TestRelatedReviews(unittest.TestCase):
-    """Every post page links 3-4 other reviews: same topic first, then the same
-    animal, then the newest. Rendered from the include's real text against the
+    """Every post page links 3-4 other reviews: a home-page buying guide in the
+    same topic, then one for the same animal, then any post in the same topic,
+    then the same animal, then the newest. Rendered from the include's real text against the
     real _posts front matter, in the order Jekyll hands site.posts to Liquid
     (Document#<=> sorts by date then path; site.posts is that, reversed)."""
 
@@ -14628,9 +14629,10 @@ class TestRelatedReviews(unittest.TestCase):
         cls.by_url = {d["url"]: d for d in cls.posts}
         thumbs = sorted((REPO / "assets" / "images" / "thumbs").glob("*.jpg"))
         topics = json.loads((REPO / "_data" / "categories.json").read_text(encoding="utf-8"))
+        cls.guides = json.loads((REPO / "_data" / "home_guides.json").read_text(encoding="utf-8"))["slugs"]
         cls.site = {"posts": cls.posts, "baseurl": "",
                     "static_files": [{"path": "/assets/images/thumbs/" + t.name} for t in thumbs],
-                    "data": {"categories": topics}}
+                    "data": {"categories": topics, "home_guides": {"slugs": cls.guides}}}
         cls.rendered = {d["url"]: _MiniLiquid(cls.source).render({"site": cls.site, "page": d})
                         for d in cls.posts}
 
@@ -14672,19 +14674,68 @@ class TestRelatedReviews(unittest.TestCase):
             with self.subTest(post=url):
                 self.assertEqual(len(self._links(url)), self.MAX_LINKS)
 
-    def test_tiers_fill_in_order_topic_then_animal_then_newest(self):
+    def test_tiers_fill_in_order_guides_then_topic_then_animal_then_newest(self):
         """Expected picks come from the plan's rule applied by hand here, not
         from the include's own logic."""
         def animal(page, other):
             return "both" in (page["species"], other["species"]) or page["species"] == other["species"]
         for page in self.posts:
             others = [d for d in self.posts if d["url"] != page["url"]]
-            want = [d for d in others if d["categories"][0] == page["categories"][0]]
+            guides = [d for d in others if d["slug"] in self.guides]
+            want = [d for d in guides if d["categories"][0] == page["categories"][0]]
+            want += [d for d in guides if d not in want and animal(page, d)]
+            want += [d for d in others if d not in want and d["categories"][0] == page["categories"][0]]
             want += [d for d in others if d not in want and animal(page, d)]
             want += [d for d in others if d not in want]
             with self.subTest(post=page["url"]):
                 self.assertEqual(self._links(page["url"]),
                                  [d["url"] for d in want[:self.MAX_LINKS]])
+
+    def test_a_guide_in_the_same_topic_is_picked_first(self):
+        """The topic's guide leads the block even when newer guides for the
+        same animal exist and a newer non-guide shares the topic. litter is
+        the case: best-cat-litter-odor-control is the oldest cat guide, so a
+        plain newest-first animal pass would drop it, and best-automatic-
+        litter-box and best-cat-litter-boxes are newer litter posts."""
+        guide = next(d for d in self.posts if d["slug"] == "best-cat-litter-odor-control")
+        others = [d for d in self.posts if d["categories"][0] == "litter" and d is not guide]
+        self.assertTrue(any(d["date"] > guide["date"] for d in others),
+                        "fixture drift: no newer litter post left")
+        for page in others:
+            with self.subTest(post=page["url"]):
+                self.assertEqual(self._links(page["url"])[0], guide["url"])
+
+    def test_listed_guides_outrank_newer_posts_for_a_page_with_no_topic_guide(self):
+        """A topic with no guide of its own (scratching) gets guides for its
+        animal ahead of the newer non-guide posts in the topic."""
+        page = next(d for d in self.posts if d["slug"] == "best-cat-scratching-posts")
+        self.assertFalse([d for d in self.posts if d["slug"] in self.guides
+                          and d["categories"][0] == "scratching"],
+                         "fixture drift: scratching now has a listed guide")
+        links = self._links(page["url"])
+        guide_urls = {d["url"] for d in self.posts if d["slug"] in self.guides}
+        self.assertEqual(len(links), self.MAX_LINKS)
+        self.assertTrue(all(u in guide_urls for u in links), links)
+
+    def test_a_guide_page_never_links_to_itself_or_repeats(self):
+        guides = [d for d in self.posts if d["slug"] in self.guides]
+        self.assertTrue(guides, "fixture drift: no listed guide has a post")
+        for page in guides:
+            with self.subTest(post=page["url"]):
+                links = self._links(page["url"])
+                self.assertNotIn(page["url"], links)
+                self.assertEqual(len(links), len(set(links)))
+                self.assertGreaterEqual(len(links), 3)
+
+    def test_without_guide_data_the_block_still_fills(self):
+        """A missing or empty home_guides list falls through to the old tiers."""
+        for label, data in (("missing", {"categories": self.site["data"]["categories"]}),
+                            ("empty", dict(self.site["data"], home_guides={"slugs": []}))):
+            site = dict(self.site, data=data)
+            for page in self.posts[:5]:
+                with self.subTest(data=label, post=page["url"]):
+                    html = _MiniLiquid(self.source).render({"site": site, "page": page})
+                    self.assertEqual(len(re.findall(r'<a [^>]*href="([^"]+)"', html)), self.MAX_LINKS)
 
     def test_output_is_deterministic(self):
         for name in ("sample", "shuffle", "site.time", "now", "random"):
