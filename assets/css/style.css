@@ -1169,6 +1169,22 @@ a.creed-num:focus-visible span { text-decoration: underline; }
 .buy--chewy, .buy--dogs { background: transparent; color: var(--ink); }
 .buy--chewy:hover, .buy--dogs:hover { background: var(--ink); color: var(--paper); }
 
+/* Phones only: a small square thumbnail beside the pick name and buttons, in
+   place of a full-width 4:3 photo above them, so the first buy button sits
+   one image height higher. The 560px block sets its own panel layout, and
+   these rules never reach it. */
+@media (max-width: 559px) {
+  .verdict { grid-template-columns: 96px 1fr; }
+  .verdict-media {
+    align-self: start;
+    aspect-ratio: 1 / 1;
+    border-bottom: 0;
+    border-right: 1px solid var(--rule-hard);
+  }
+  .verdict-media img { padding: 8px; }
+  .verdict-body { padding: 1rem; }
+}
+
 .reading { position: relative; }
 
 /* Round 4 retune, done by looking rather than by arithmetic. Georgia set a
