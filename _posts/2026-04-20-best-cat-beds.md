@@ -64,7 +64,7 @@ Amazon's customer review summary, read Oct 28, 2026:
 
 **PetFusion Ultra‑Plush Cat Bed** – Featuring a layer of orthopedic foam beneath a velour‑soft cover, this bed aims to support aging joints. However, the foam can retain a faint odor when first unpacked, and the cover isn’t machine‑washable.  
 
-**K&H Pet Products Original Pet Cot** – An elevated, mesh‑bottom cot that promotes airflow, keeping cats cool in warmer climates. The raised design also prevents dirt and moisture from seeping in. The downside is that the thin fabric may feel less cushy for cats that like to sink into a plush surface.  
+**K&H Pet Products Original Pet Cot** – An elevated, mesh‑bottom cot that lets air pass underneath. The raised design keeps the bed up off the floor. The downside is that the thin fabric may feel less cushy for cats that like to sink into a plush surface.  
 
 **Frisco Fold‑N‑Lay Cat Bed** – A budget‑friendly option that folds flat for storage or travel. The polyester fabric is lightweight and easy to clean, and the simple shape works well in crates or on the floor. The thin padding may be too little for long naps, and the low‑profile design doesn’t provide the same sense of “ownership” as a larger, cozier bed.  
 
@@ -84,7 +84,7 @@ Choosing the **best cat beds** isn’t just about picking the softest fabric. Th
 
 **1. Size and Shape** – An indoor cat that stretches out will need a bed at least 20 inches long. Round or oval beds suit cats that like to curl, while rectangular or couch‑style beds accommodate sprawlers.  
 
-**2. Material** – Natural fibers like cotton or fleece tend to breathe better and are easier on sensitive paws. Synthetic plush feels ultra‑cozy but may attract static. For senior cats, consider memory‑foam inserts that relieve pressure on hips and knees.  
+**2. Material** – Natural fibers like cotton or fleece tend to breathe better and are easier on sensitive paws. Synthetic plush feels ultra‑cozy but may attract static. For senior cats, consider memory‑foam inserts.  
 
 **3. Ease of Cleaning** – Removable, machine‑washable covers are a lifesaver when fur builds up or accidents happen. If the cover isn’t washable, look for a material that wipes down easily with a damp cloth.  
 

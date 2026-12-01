@@ -30,7 +30,7 @@ Interactive cat toys are the ones that move, hide or hold a reward, so your cat 
 - **Best for cats that react to catnip: KONG Refillables.** A plush toy with a catnip pouch you can refill. If your cat ignores catnip, skip this one.
 - **Best for food-driven cats: Trixie Activity Fun Board.** A puzzle board your cat works for treats or kibble.
 
-### Featured Pick – Catstages Tower of Tracks Interactive Cat Toy
+### Featured Pick: Catstages Tower of Tracks Interactive Cat Toy
 
 The Catstages Tower of Tracks features three levels, each with its own spinning ball that cats can bat and chase, but never quite catch. Its simple yet brilliant design taps directly into a cat's natural hunting instincts, encouraging them to stalk, pounce, and swat. It's a fantastic way to provide independent play, keeping your cat engaged even when you're busy, and it's particularly great for cats who enjoy batting at things.
 
@@ -48,7 +48,7 @@ The Catstages Tower of Tracks features three levels, each with its own spinning 
 
 ### PetSafe Bolt Automatic Laser Cat Toy
 
-For those times when you need a hands-off approach to playtime, there is the PetSafe Bolt. This automatic laser toy projects a random, moving laser pattern. It has a timer that automatically shuts off after 15 minutes. It’s perfect for busy mornings or evenings when you need to focus on other tasks but still want your cat to have something to chase. Just remember to occasionally let your cat "catch" the laser with a physical toy to prevent frustration!
+For those times when you need a hands-off approach to playtime, there is the PetSafe Bolt. This automatic laser toy projects a random, moving laser pattern. It has a timer that automatically shuts off after 15 minutes. It’s perfect for busy mornings or evenings when you need to focus on other tasks but still want your cat to have something to chase. Just remember to occasionally let your cat "catch" the laser with a physical toy.
 
 **Pros:**
 * Automatic, hands-free operation.

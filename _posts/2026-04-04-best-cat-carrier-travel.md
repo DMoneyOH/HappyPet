@@ -50,7 +50,7 @@ Check the airflow. Look for carriers with ample mesh windows or ventilation hole
 
 ### Security and Safety Features
 
-Cats are notoriously agile and determined when they want to be. A secure carrier means strong zippers (self-locking or with clips are a bonus), sturdy latches on hard carriers, and no gaps where paws or noses could get stuck. For car travel, look for carriers with seatbelt loops or straps that allow you to secure the carrier to the car seat, preventing it from sliding around or becoming a projectile in a sudden stop. Ensure there are no sharp edges or pinch points inside the carrier that could harm your cat.
+Cats are notoriously agile and determined when they want to be. A secure carrier means strong zippers (self-locking or with clips are a bonus), sturdy latches on hard carriers, and no gaps where paws or noses could get stuck. For car travel, look for carriers with seatbelt loops or straps that allow you to secure the carrier to the car seat. Ensure there are no sharp edges or pinch points inside the carrier that could harm your cat.
 
 ### Comfort and Accessibility
 
@@ -62,7 +62,7 @@ Accidents happen, especially when a cat is stressed. A carrier that's easy to cl
 
 ## The Top Pick -- [Sherpa Original Deluxe Travel Pet Carrier](https://www.amazon.com/dp/B000FLETX8?th=1&tag=happypetdc-20)
 
-Our pick is the [Sherpa Original Deluxe Travel Pet Carrier](https://www.amazon.com/dp/B000FLETX8?th=1&tag=happypetdc-20). Its patented spring wire frame allows the rear end of the carrier to be pushed down several inches, conforming to under-seat dimensions on most airlines – a huge plus for those flying with their cats. The multiple mesh windows give excellent ventilation, the top and side entry options make loading easy, and the comfortable faux lambskin liner is removable and washable. The non-slip shoulder strap and seatbelt/luggage strap make it usable in the car, on a plane or on foot. Check the straps before each trip.
+Our pick is the [Sherpa Original Deluxe Travel Pet Carrier](https://www.amazon.com/dp/B000FLETX8?th=1&tag=happypetdc-20). Its patented spring wire frame allows the rear end of the carrier to be pushed down several inches, conforming to under-seat dimensions on most airlines, a huge plus for those flying with their cats. The multiple mesh windows give excellent ventilation, the top and side entry options make loading easy, and the comfortable faux lambskin liner is removable and washable. The non-slip shoulder strap and seatbelt/luggage strap make it usable in the car, on a plane or on foot. Check the straps before each trip.
 
 <!-- amazon-review-summary -->
 
@@ -81,7 +81,7 @@ Even with the best intentions, simple mistakes can turn a carrier experience sou
 1.  **Buying the Wrong Size:** As mentioned above, getting the size right matters. A carrier that's too small is cruel, and one that's too large can be dangerous. Always measure your cat and compare it to the carrier's interior dimensions, not just the exterior.
 2.  **Only Using the Carrier for Vet Visits:** If the only time your cat sees their carrier is when they're being taken to the vet for shots or an unpleasant procedure, they'll quickly associate it with fear and negativity. Leave the carrier out in your home, with the door open and a comfy blanket inside. Toss treats or toys into it. Make it a safe, familiar den, not just a travel prison. This positive association is key for stress-free cat carrier travel.
 3.  **Forgetting Hydration and Sustenance for Longer Trips:** For journeys longer than a few hours, your cat will need access to water, and possibly food. Many carriers have small pockets where you can stash collapsible bowls or a small bag of treats. For extended travel, consider setting up an [automatic feeder](/feeding/best-automatic-cat-feeder/) for travel once you arrive at your destination.
-4.  **Not Checking Airline Requirements:** If you plan to fly with your cat, *always* double-check the specific dimensions and requirements of your chosen airline, both for in-cabin and cargo travel. These rules can vary significantly between carriers and change without much notice. Don't assume your carrier will fit just because it's labeled "airline approved" – verify!
+4.  **Not Checking Airline Requirements:** If you plan to fly with your cat, *always* double-check the specific dimensions and requirements of your chosen airline, both for in-cabin and cargo travel. These rules can vary significantly between carriers and change without much notice. Don't assume your carrier will fit just because it's labeled "airline approved". Verify it.
 
 ## Common questions
 

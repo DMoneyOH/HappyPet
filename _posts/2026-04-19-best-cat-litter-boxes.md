@@ -88,7 +88,7 @@ A classic open‑top design with tall sides keeps litter from spilling during en
 
 ## Buying Guide: What to Look for in a Cat Litter Box
 
-Choosing the right box starts with understanding your cat’s habits and your own cleaning tolerance. First, consider **size**. Cats like to spread their paws, so a box that’s at least as long as your cat from nose to tail tip is ideal. An extra‑large model prevents cramped postures and reduces the likelihood of accidents outside the box.
+Choosing the right box starts with understanding your cat’s habits and your own cleaning tolerance. First, consider **size**. Cats like to spread their paws, so a box that’s at least as long as your cat from nose to tail tip is ideal. An extra‑large model gives a big cat room to turn around.
 
 **Lid vs. open** is another big decision. Covered boxes trap odors better, but some cats feel confined and may avoid them. If your feline is nervous, a low‑profile open box with high sides can give a sense of security while still keeping litter from spilling. For an odor‑prone home, look for a lid that seals tightly and a material that doesn’t absorb smells: metal and carbon‑filter accessories excel here.
 
