@@ -71,7 +71,7 @@ K&H designs a longer tunnel with reinforced seams, perfect for marathon‑style 
 
 ## Buying Guide  
 
-Choosing the right tunnel starts with understanding your cat’s play style, and our [interactive cat toys guide](/toys/best-interactive-cat-toys/) sorts five toys the same way. Active indoor cats thrive on variety; a straight tunnel can become boring after a few runs. Look for multi‑path designs or added accessories, like a dangling ball or crinkle material, that keep the environment dynamic. Material matters too: a soft, washable fabric prolongs the tunnel’s life and makes cleanup a breeze, while a breathable mesh helps prevent overheating during long play sessions.  
+Choosing the right tunnel starts with understanding your cat’s play style, and our [interactive cat toys guide](/toys/best-interactive-cat-toys/) sorts five toys the same way. Active indoor cats thrive on variety; a straight tunnel can become boring after a few runs. Look for multi‑path designs or added accessories, like a dangling ball or crinkle material, that keep the environment dynamic. Material matters too: a soft, washable fabric prolongs the tunnel’s life and makes cleanup a breeze, while a breathable mesh lets air through.  
 
 Size is another key factor. Larger cats or a multi‑cat household benefit from wider, longer tunnels that allow side‑by‑side racing. If space is limited, a collapsible model that folds flat can be stored behind a couch or in a closet. Durability should not be overlooked; reinforced seams and sturdy stitching stand up to repeated clawing and the occasional accidental tumble.  
 

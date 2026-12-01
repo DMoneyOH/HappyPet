@@ -37,7 +37,7 @@ Key specs:
 - **Grinding bit:** Diamond drum -- longer lasting and more precise than standard sandpaper drums
 - **LED light:** Integrated, positioned to illuminate the nail tip directly
 - **Battery:** Ni-MH rechargeable, approximately 3 hours runtime per charge
-- **Noise level:** Low -- designed around a quiet motor to reduce stress for anxious dogs
+- **Noise level:** Low -- designed around a quiet motor
 
 ### What We Like
 

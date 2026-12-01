@@ -31,7 +31,7 @@ The VIVAGLORY Sports Style Dog Life Vest is designed for active dogs who love th
 Key specifications (as listed on the product page):
 
 - **Buoyancy:** 3.5 lb of lift, enough to keep most medium-sized dogs afloat even if they're not strong swimmers.  
-- **Material:** Durable, water-resistant nylon with breathable mesh panels to prevent overheating.  
+- **Material:** Durable, water-resistant nylon with breathable mesh panels.  
 - **Fastening:** Quick-release buckles on the chest and belly for a secure, adjustable fit.  
 - **Safety features:** Reflective strips and a bright orange trim for visibility; a sturdy rear handle for rescue lifts.  
 - **Cleaning:** Machine-washable on a gentle cycle.
