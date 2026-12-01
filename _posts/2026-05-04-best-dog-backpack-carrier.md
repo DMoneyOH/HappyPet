@@ -53,7 +53,7 @@ Amazon's customer review summary, read Oct 29, 2026:
 1. **Match the weight limit** to your dog’s current weight plus a little wiggle room for a harness or coat.  
 2. **Check the ventilation**: mesh on more than one side moves more air than a single panel does on a warm day.  
 3. **Consider travel needs**; if you’ll fly, check the carrier’s folded size against your own airline’s under-seat limit, which differs by airline and by aircraft.  
-4. **Look for extra features** that suit your adventure style—cooling pads for summer hikes, rain covers for wet forests, or safety clips for busy city walks.  
+4. **Look for extra features** that suit your adventure style: cooling pads for summer hikes, rain covers for wet forests, or safety clips for busy city walks.  
 
 ---  
 

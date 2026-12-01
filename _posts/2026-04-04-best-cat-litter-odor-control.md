@@ -109,7 +109,7 @@ In this guide, scent is an optional extra and clumping does the main work. If yo
 
 ### 4. Dust Level
 
-Dust is the part you notice while pouring and scooping. If it bothers you, look for "low dust" on the bag, and read it as the maker's claim. For the rest of the setup, see our pick for a sturdy [cat scratching post](/scratching/best-cat-scratching-posts/).
+Dust is the part you notice while pouring and scooping. If it bothers you, look for "low dust" on the bag, and read it as the maker's claim.
 
 ### 5. Multi-Cat Formulas
 

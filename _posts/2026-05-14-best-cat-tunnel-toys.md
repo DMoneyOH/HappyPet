@@ -86,6 +86,6 @@ Finally, consider extra features that add value without raising the price dramat
 | Yaheetech Cat Tunnel | Modern decor & easy cleaning | $ | Soft, breathable fabric | - |
 | K&H Pet Products Cat Tunnel | Extra length for marathon runners | $$ | Sturdy frame | - |
 
-A good tunnel does more than hide a cat—it creates a playground that satisfies instinctual hunting drives while protecting your furniture. Whether you choose the feature‑packed Depets model or a sleek Yaheetech version, the right tunnel gives idle prowling somewhere to go.
+A good tunnel does more than hide a cat: it creates a playground that satisfies instinctual hunting drives while protecting your furniture. Whether you choose the feature‑packed Depets model or a sleek Yaheetech version, the right tunnel gives idle prowling somewhere to go.
 
 If you’re ready to upgrade your indoor cat’s play area, the [Depets 5-Way Cat Tunnel](https://www.amazon.com/dp/B0BY7S5L92?th=1&tag=happypetdc-20) offers the perfect blend of space, interactivity, and budget‑friendliness. Happy hunting!

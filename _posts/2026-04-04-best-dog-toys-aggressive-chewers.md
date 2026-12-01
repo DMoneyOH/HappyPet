@@ -117,7 +117,7 @@ Selecting the perfect toy for a dog who loves to chew isn't just about finding t
 
 3.  **Safety First with Chew Indicators:** Some manufacturers, like GoughNuts, incorporate safety indicators into their designs. These help you monitor wear and tear. Always inspect toys regularly for cracks, missing pieces, or excessive wear. If a toy starts to break down, it's time to replace it to prevent your dog from ingesting small pieces.
 
-4.  **Mental Stimulation Matters Too:** Durability comes first, but don't forget the mental aspect. [Puzzle toys](/toys/best-interactive-dog-toys/) or those that can be stuffed with treats (like the [KONG Extreme Dog Toy Large](https://www.amazon.com/dp/B0002AR0II?th=1&tag=happypetdc-20)) can keep aggressive chewers occupied for extended periods, reducing boredom and destructive behaviors. A tired mind is just as important as a tired body!
+4.  **Mental Stimulation Matters Too:** Durability comes first, but don't forget the mental aspect. [Puzzle toys](/toys/best-interactive-dog-toys/) or those that can be stuffed with treats (like the [KONG Extreme Dog Toy Large](https://www.amazon.com/dp/B0002AR0II?th=1&tag=happypetdc-20)) can keep aggressive chewers occupied for extended periods. A tired mind is just as important as a tired body!
 
 5.  **Consider Your Dog's Chewing Style:** Does your dog gnaw slowly and methodically, or do they try to tear things apart immediately? Some dogs prefer a firm, unyielding chew, while others enjoy a bit of give. Observe your dog's preferences and choose a material and texture that will keep them engaged and satisfied. Finding the right balance will make your investment in dog toys aggressive chewers can't destroy much more worthwhile.
 

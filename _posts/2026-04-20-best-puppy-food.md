@@ -22,7 +22,7 @@ customer_summary_read_on: 2026-10-28
 
 Bringing a new puppy home is a whirlwind of excitement, sleepless nights, and endless questions about the right diet. A puppy’s nutritional needs differ from an adult dog’s, so match them with the *best puppy food* for its size.  
 
-In the next few minutes, this guide walks you through the top picks, compare key features, and share a buying guide that helps you choose a diet that supports healthy bones, bright eyes, and a shiny coat—without emptying your wallet.
+In the next few minutes, this guide walks you through the top picks, compare key features, and share a buying guide that helps you choose a diet that supports healthy bones, bright eyes, and a shiny coat, without emptying your wallet.
 
 ## Quick Picks  
 
