@@ -34,7 +34,12 @@ Here are four grain-free dry cat foods worth comparing, and the one we'd start w
 
 ## Quick Picks
 
-Our pick is **Blue Buffalo Wilderness Grain-Free Dry Cat Food**. The other three are **Merrick Purrfect Bistro Grain-Free Dry Cat Food**, **Taste of the Wild Rocky Mountain Grain-Free Dry Cat Food**, a venison and salmon recipe, and **Wellness CORE Grain-Free Dry Cat Food**.
+- **Best overall: Blue Buffalo Wilderness Grain-Free Dry Cat Food.** Our pick. A chicken recipe with LifeSource Bits, rated 4.7/5 on Amazon (as of Oct 28, 2026).
+- **Best red-meat recipe: Taste of the Wild Rocky Mountain.** Roasted venison and smoke-flavored salmon, with probiotics, prebiotics and antioxidants on the label. Taste of the Wild gives a crude protein minimum of 42% on its product page. Also rated 4.7/5 (as of Oct 28, 2026).
+- **Best for a meat-first ingredient list: Wellness CORE.** Deboned turkey, deboned chicken, turkey meal and chicken meal lead the list, and Wellness gives a crude protein minimum of 45% on its product page. It has the lowest rating of the four, 4.4/5 (as of Oct 28, 2026).
+- **Best if you want omega-3 and omega-6 on the label: Merrick Purrfect Bistro.** Rated 4.5/5 (as of Oct 28, 2026). The Amazon listing says chicken flavor but names salmon as the first ingredient, so read the bag you get.
+
+If your vet wants chicken out of the bowl, note that Blue Buffalo Wilderness and Wellness CORE both list chicken, and Merrick's Amazon listing gives chicken as the flavor. Read the full ingredient list on Taste of the Wild before you buy it.
 
 ### Featured Pick: Blue Buffalo Wilderness Grain-Free Dry Cat Food, Chicken, 12 lb
 
@@ -94,12 +99,12 @@ Its ingredient list opens with four animal proteins and also includes cranberrie
 
 ## Comparison Table
 
-| Product | Recipe | Rating | Check price |
-| :-------------------------------------------- | :------------------------------------------- | :--------- | --- |
-| Blue Buffalo Wilderness Grain-Free Dry Cat Food | Chicken (our pick) | 4.7/5 (as of Oct 28, 2026) | [On Amazon](https://www.amazon.com/dp/B002UT92EY?tag=happypetdc-20) |
-| Merrick Purrfect Bistro Grain-Free Dry Cat Food | See listing | 4.5/5 (as of Oct 28, 2026) | [On Amazon](https://www.amazon.com/dp/B0GKB61TMZ?tag=happypetdc-20) |
-| Taste of the Wild Rocky Mountain Grain-Free Dry Cat Food | Venison and smoke-flavored salmon | 4.7/5 (as of Oct 28, 2026) | [On Amazon](https://www.amazon.com/dp/B07KNF5SPY?tag=happypetdc-20) |
-| Wellness CORE Grain-Free Dry Cat Food | Turkey and chicken | 4.4/5 (as of Oct 28, 2026) | [On Amazon](https://www.amazon.com/dp/B06XB1Y6NV?tag=happypetdc-20) |
+| Product | Recipe | Protein (min.) | Rating | Check price |
+| :-------------------------------------------- | :------------------------------------------- | :--- | :--------- | --- |
+| Blue Buffalo Wilderness Grain-Free Dry Cat Food | Chicken (our pick) | See bag | 4.7/5 (as of Oct 28, 2026) | [On Amazon](https://www.amazon.com/dp/B002UT92EY?tag=happypetdc-20) |
+| Merrick Purrfect Bistro Grain-Free Dry Cat Food | See listing | See bag | 4.5/5 (as of Oct 28, 2026) | [On Amazon](https://www.amazon.com/dp/B0GKB61TMZ?tag=happypetdc-20) |
+| Taste of the Wild Rocky Mountain Grain-Free Dry Cat Food | Venison and smoke-flavored salmon | 42% (per Taste of the Wild) | 4.7/5 (as of Oct 28, 2026) | [On Amazon](https://www.amazon.com/dp/B07KNF5SPY?tag=happypetdc-20) |
+| Wellness CORE Grain-Free Dry Cat Food | Turkey and chicken | 45% (per Wellness) | 4.4/5 (as of Oct 28, 2026) | [On Amazon](https://www.amazon.com/dp/B06XB1Y6NV?tag=happypetdc-20) |
 
 ## Buying Guide: Choosing the Right Grain-Free Cat Food
 
