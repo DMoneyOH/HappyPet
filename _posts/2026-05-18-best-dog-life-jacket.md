@@ -11,7 +11,6 @@ species: dog
 tags: [best dog life jacket]
 description: "A dog life vest with a rescue handle and reflective trim, for a medium dog near lakes, rivers and boats."
 product_name: "VIVAGLORY Sports Style Dog Life Vest, with Handle, Medium, Blue"
-rating: 4.5
 affiliate_url: "https://www.amazon.com/dp/B01K4TUIBM?th=1&tag=happypetdc-20"
 product_short: "VIVAGLORY Dog Life Vest"
 image: "https://m.media-amazon.com/images/I/81U9aJGoUiL._AC_SY450_.jpg"
@@ -88,5 +87,3 @@ Conversely, if you have a large breed (over 70 lb) or a dog that prefers staying
 ## Verdict
 
 Across the vests compared here, the **[VIVAGLORY Dog Life Vest](https://www.amazon.com/dp/B01K4TUIBM?th=1&tag=happypetdc-20)** is our pick for the best dog life jacket for everyday water fun. Its adjustable fit, rated buoyancy and safety details are why we picked it. While color and size options could stand to expand, the vest's performance outweighs those minor drawbacks.
-
-**Our Rating: 4.5/5**  

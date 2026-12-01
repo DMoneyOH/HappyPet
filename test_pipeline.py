@@ -7477,11 +7477,14 @@ console.log(JSON.stringify({ calls, prevented: ev.defaultPrevented,
                 self.assertEqual(p["link_position"], want)
 
     def test_closing_skips_a_trailing_rating_line(self):
-        # Six single-product reviews end with "**Rating: 4.5/5**" after the
-        # verdict paragraph; the verdict's link is still the closing one.
+        # Single-product reviews end with "**Amazon rating: 4.1/5** (as of
+        # <date>)" after the verdict paragraph; the verdict's link is still the
+        # closing one. The older bare "Rating:" form is skipped the same way.
         prose_p = [self.ARTICLE, "div.prose", "p"]
-        p = self._params(prose_p, last=True, trailer="Rating: 4.5/5")
-        self.assertEqual(p["link_position"], "closing")
+        for trailer in ("Amazon rating: 4.1/5 (as of Oct 17, 2026)", "Rating: 4.5/5"):
+            with self.subTest(trailer=trailer):
+                p = self._params(prose_p, last=True, trailer=trailer)
+                self.assertEqual(p["link_position"], "closing")
         # Not the verdict paragraph -> still inline, rating line or not.
         p = self._params(prose_p, last=False, trailer="Rating: 4.5/5")
         self.assertEqual(p["link_position"], "inline")

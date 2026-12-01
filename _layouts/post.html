@@ -206,7 +206,7 @@ layout: default
   per-link markup: link_position is read from where the link sits (.verdict
   panel, .buybar, or the .prose quick-pick line/heading/table/list/last
   block/paragraph it is in; the quick-pick line is the paragraph kramdown gives
-  class="quick-pick" via `{: .quick-pick}`; a trailing "Rating: x/5" line does
+  class="quick-pick" via `{: .quick-pick}`; a trailing "Amazon rating: x/5" line does
   not count as the last block). It only reports; it never cancels or delays
   the click. Retailer is matched on the
   link's hostname; Chewy links were confirmed to stay on chewy.sjv.io on the
@@ -245,7 +245,7 @@ layout: default
       if (a.closest('table')) return 'table';
       if (a.closest('li')) return 'list';
       var last = prose.lastElementChild;
-      if (last && /^\s*Rating:/i.test(last.textContent)) last = last.previousElementSibling;
+      if (last && /^\s*(?:Amazon\s+)?Rating:/i.test(last.textContent)) last = last.previousElementSibling;
       if (last && last.contains(a)) return 'closing';
       return 'inline';
     }

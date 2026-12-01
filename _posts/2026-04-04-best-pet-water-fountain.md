@@ -12,7 +12,6 @@ species: both
 tags: [pet water fountain]
 description: "A 168-ounce pet fountain that filters as it flows, for a multi-pet home or a pet that prefers running water."
 product_name: "PetSafe Drinkwell Platinum Pet Fountain 168oz"
-rating: 4.3
 affiliate_url: "https://www.amazon.com/dp/B000L3XYZ4?th=1&tag=happypetdc-20"
 product_short: "PetSafe Drinkwell Platinum Pet Fountain 168oz"
 chewy_url: "https://chewy.sjv.io/c/7160344/3054490/32975?u=https%3A%2F%2Fwww.chewy.com%2Fpetsafe-drinkwell-platinum-plastic%2Fdp%2F48102&intsrc=APIG_24727"
@@ -90,4 +89,4 @@ Finally, consider this model if you want a **budget-friendly, large-capacity pet
 
 On its specs, the [PetSafe Drinkwell Platinum Pet Fountain 168oz](https://www.amazon.com/dp/B000L3XYZ4?th=1&tag=happypetdc-20) emerges as a highly commendable option, especially for its target audience. It strikes an impressive balance between capacity, functionality, and affordability, making it a good choice for a multi-pet household or a larger breed. The large reservoir genuinely reduces refilling frequency, a huge convenience for busy lives. The drawbacks are the plastic build and the hands-on pump cleaning. For those seeking a budget-conscious large pet water fountain, the [PetSafe Drinkwell Platinum Pet Fountain 168oz](https://www.amazon.com/dp/B000L3XYZ4?th=1&tag=happypetdc-20) is worth a close look.
 
-**Rating: 4.3/5** (as of Oct 17, 2026)
+**Amazon rating: 4.3/5** (as of Oct 17, 2026)

@@ -13,7 +13,6 @@ species: cat
 tags: [cat scratching post]
 description: "A 32-inch sisal scratching post on a wide base, and why we'd pick it for a cat that scratches the sofa."
 product_name: "SmartCat Ultimate Scratching Post"
-rating: 4.7
 affiliate_url: "https://www.amazon.com/dp/B07W865K8N?th=1&tag=happypetdc-20"
 product_short: "SmartCat Ultimate Scratching Post"
 chewy_url: "https://chewy.sjv.io/c/7160344/3054490/32975?u=https%3A%2F%2Fwww.chewy.com%2Fsmartcat-ultimate-32-in-sisal-cat%2Fdp%2F49134&intsrc=APIG_24727"
@@ -99,4 +98,4 @@ The [SmartCat Ultimate Scratching Post](https://www.amazon.com/dp/B07W865K8N?th=
 
 On its specs, the [SmartCat Ultimate Scratching Post](https://www.amazon.com/dp/B07W865K8N?th=1&tag=happypetdc-20) earns its "Ultimate" name. It’s an investment, and its 32-inch height gives a cat room to stretch fully while it scratches. If you’re at your wit's end with shredded furniture and flimsy scratchers, and you're ready to bring a long-lasting solution into your home, the [SmartCat Ultimate Scratching Post](https://www.amazon.com/dp/B07W865K8N?th=1&tag=happypetdc-20) is our pick.
 
-**Rating: 4.7/5** (as of Oct 17, 2026)
+**Amazon rating: 4.7/5** (as of Oct 17, 2026)
