@@ -42,7 +42,7 @@ With a 4.7/5 star rating and a price tag of $31.99 (as of Apr 16, 2026), the Bed
 
 **Pros**  
 - Ultra‑soft fleece that retains warmth  
-- Sturdy, non‑slip bottom for safety  
+- Sturdy, non‑slip bottom  
 - Easy‑to‑clean removable cover  
 - Neutral color matches any room  
 

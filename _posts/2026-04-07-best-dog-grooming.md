@@ -99,13 +99,13 @@ It won't work well as a deshedder or on short coats, the pins just pass through 
 
 ### PetSafe Deluxe Nail Clipper
 
-Nail trimming is easy to put off, and overgrown nails change the way a dog's foot meets the ground. The PetSafe clipper has sharp stainless blades that cut cleanly without the crushing that dull clippers cause, and the safety guard helps prevent cutting into the quick.
+Nail trimming is easy to put off, and overgrown nails change the way a dog's foot meets the ground. The PetSafe clipper has sharp stainless blades that cut cleanly without the crushing that dull clippers cause, and it has a safety guard.
 
 It won't make nail trimming fun, but it makes it easier. One limitation worth knowing: the guard can be slightly awkward on smaller dogs where you're making more precise cuts. For larger breeds it's less of an issue.
 
 **Pros:**
 - Sharp blades give a clean cut
-- Safety guard reduces risk of cutting too short
+- Has a safety guard
 - Comfortable grip for control
 
 **Cons:**
@@ -137,6 +137,6 @@ It won't make nail trimming fun, but it makes it easier. One limitation worth kn
 
 ## The Habit That Matters Most
 
-Buying a good brush doesn't matter much if you use it infrequently. A five-minute brush through three times a week prevents the kind of matting that requires an hour of careful work, or a vet visit if the mat is tight enough to hide a skin issue underneath. The tool is only part of it.
+Buying a good brush doesn't matter much if you use it infrequently. Short brushing sessions, three times a week, are easier than working out a tight mat later. The tool is only part of it.
 
 The [FURminator](https://www.amazon.com/dp/B07MZDTG76?th=1&tag=happypetdc-20) is our strongest recommendation here for double-coated shedders. For everything else, match the brush to the coat and use it consistently.
