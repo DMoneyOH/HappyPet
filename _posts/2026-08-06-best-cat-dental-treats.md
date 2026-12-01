@@ -60,13 +60,13 @@ Purina DentaLife shows up on nearly every pet store shelf, which makes restockin
 
 ### Emerald Pet Feline Dental Treats
 
-Emerald Pet leans toward a grain-conscious recipe, which suits you if you're steering clear of certain fillers. The treats tend to carry a strong aroma that draws cats in, and may tempt a finicky eater that ignores blander options. Selection is the catch. Fewer stores carry the brand, so you may end up ordering online rather than grabbing a bag on a normal shopping trip, and the firmer pieces can be tough for senior cats with worn or missing teeth.
+Emerald Pet leans toward a grain-conscious recipe, which suits you if you're steering clear of certain fillers. If you're weighing grain-free for your cat's main meals too, our [grain-free cat food comparison](/food/best-grain-free-cat-food/) covers what that label does and doesn't tell you. The treats tend to carry a strong aroma that draws cats in, and may tempt a finicky eater that ignores blander options. Selection is the catch. Fewer stores carry the brand, so you may end up ordering online rather than grabbing a bag on a normal shopping trip, and the firmer pieces can be tough for senior cats with worn or missing teeth.
 
 ## Buying guide
 
 Texture matters more than marketing. A treat that dissolves into powder the moment it hits the tongue does little scrubbing, while one that forces the cat to bite down gets closer to the tooth surface where plaque hides. Look for a crunchy or porous shape over a soft chew if cleaning is your goal.
 
-Flavor decides whether any of this works. The best cat dental treats fail instantly if your cat walks away, so a flavor your cat already likes beats a healthier formula it refuses. Swapping flavors every few months can keep a bored cat interested.
+Flavor decides whether any of this works. The best cat dental treats fail instantly if your cat walks away, so a flavor your cat already likes beats a healthier formula it refuses. Swapping flavors every few months can keep a bored cat interested. Shopping for a dog too? Our [dog dental chews comparison](/dental/best-dog-dental-chews/) covers Greenies, OraVet and two more.
 
 Watch the calories. Treats add up fast for a small animal, and a cat carrying extra weight faces its own health worries. Trim regular food slightly on treat days and keep the daily count modest.
 

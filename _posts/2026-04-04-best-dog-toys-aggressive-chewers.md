@@ -58,7 +58,7 @@ Amazon's customer review summary, read Oct 28, 2026:
 
 ### Nylabone Power Chew Durable Dog Toy
 
-Nylabone Power Chew toys are crafted from tough nylon, designed to stand up to extreme chewing. The Nylabone Power Chew Durable Dog Toy in a bone shape is a particular standout. It's not just about durability; the maker says the textured surface helps clean teeth and control plaque and tartar buildup as your dog chews. Available in various flavors, it provides a long-lasting, satisfying chewing experience without the risk of splintering that real bones can pose.
+Nylabone Power Chew toys are crafted from tough nylon, designed to stand up to extreme chewing. The Nylabone Power Chew Durable Dog Toy in a bone shape is a particular standout. It's not just about durability; the maker says the textured surface helps clean teeth and control plaque and tartar buildup as your dog chews. Available in various flavors, it provides a long-lasting, satisfying chewing experience without the risk of splintering that real bones can pose. If you'd rather give a chew your dog eats, see our [dog dental chews comparison](/dental/best-dog-dental-chews/).
 
 **Pros:**
 *   Extremely durable nylon construction
