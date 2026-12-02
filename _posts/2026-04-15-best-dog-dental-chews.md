@@ -2,7 +2,7 @@
 layout: post
 title: "Best Dog Dental Chews Compared"
 date: 2026-04-15
-last_modified_at: 2026-12-01
+last_modified_at: 2026-12-02
 categories: [dental]
 redirect_from:
   - /dog-health/best-dog-dental-chews/
@@ -20,23 +20,23 @@ customer_summary_read_on: 2026-10-28
 **Quick pick:** For a daily dental chew routine, start with the [Greenies Original Dental Dog Treats on Amazon](https://www.amazon.com/dp/B006W6YHHI?th=1&tag=happypetdc-20).
 {: .quick-pick}
 
-Dental chews are treats made to be chewed rather than gulped. Where a maker says what its chew does to plaque or tartar, we quote the maker and say so. Greenies Original is our pick for a once-a-day chew. It comes in sizes by dog weight. OraVet takes a different approach: OraVet says its delmopinol forms a barrier that keeps bacteria from attaching to teeth. Whichever chew you buy, it adds to brushing and your vet's dental care. It doesn't replace them.
+Dental chews are treats made to be chewed rather than gulped. Greenies Original is our pick for a once-a-day chew. It comes in sizes by dog weight. OraVet takes a different approach: it names one active ingredient, delmopinol. Whichever chew you buy, it adds to brushing and your vet's dental care. It doesn't replace them.
 
 Choosing a brand is the quick part. The part that trips you up comes after: buying the wrong size, losing track of the calories, and taking the front of the bag at its word. So most of this guide is about those three, with the makers' own numbers where they publish them.
 
 ## Quick Picks
 
 - **Best for a daily chew: Greenies Original Dental Dog Treats.** Our featured pick. Greenies says to feed one a day and sells four sizes from 5 to 100 lb.
-- **Best if you want a different approach: OraVet Dental Chews.** OraVet says its delmopinol forms a barrier on teeth and gums that keeps bacteria from attaching.
-- **Purina Pro Plan Dental Chews.** Affordable and easy to find.
+- **Best if you want a different approach: OraVet Dental Chews.** OraVet names one active ingredient, delmopinol.
+- **Purina Pro Plan Dental Chews.** Easy to find.
 - **Virbac C.E.T. VeggieDent FR3SH Dental Chews.** The other pick here with a published size and calorie chart, per Virbac.
 
 ### Featured Pick: [Greenies Original Dental Dog Treats](https://www.amazon.com/dp/B006W6YHHI?th=1&tag=happypetdc-20)
-Greenies Original Regular Natural Dental Dog Treats are rated 4.8/5 on Amazon (as of Apr 8, 2026) and are our pick. Here's what to weigh before you buy:
-* Made to reduce tartar and plaque, the maker says
+Greenies Original Regular Natural Dental Dog Treats are our pick. Here's what to weigh before you buy:
+* Greenies says to feed one a day, sized by dog weight
 * The listing we link to is the Regular size, which Greenies sizes for dogs 25 to 50 lb. For a smaller or bigger dog, pick the matching size on the listing
 * Greenies says it isn't for dogs under 5 lb or under 6 months old
-* Can be expensive, with a price tag of $36.97 (as of Apr 8, 2026)
+* Check the current price on the Amazon listing
 
 <!-- amazon-review-summary -->
 
@@ -59,12 +59,12 @@ Here's the Greenies Original size chart, per Greenies. The last column is the ma
 
 ### Additional Picks
 #### OraVet Dental Chews
-OraVet Dental Chews use delmopinol, which OraVet says forms a barrier on teeth and gum surfaces that keeps bacteria from attaching and forming plaque. That named ingredient and the barrier idea behind it are why OraVet is on this list.
+OraVet Dental Chews name one active ingredient, delmopinol. That named ingredient is why OraVet is on this list.
 
 This guide doesn't print OraVet's sizes or calories. Read both off the package, and match the size to your dog's weight, before you buy.
 
 #### Purina Pro Plan Dental Chews
-Purina Pro Plan Dental Chews are affordable and easy to find. We don't have Purina's own size or calorie figures for them, so this guide doesn't print any. On the bag, look for three things: the weight range for each size, the calories per chew and how often Purina says to give one.
+Purina Pro Plan Dental Chews are easy to find. We don't have Purina's own size or calorie figures for them, so this guide doesn't print any. On the bag, look for three things: the weight range for each size, the calories per chew and how often Purina says to give one.
 
 #### Virbac C.E.T. VeggieDent FR3SH Dental Chews
 Virbac publishes a size and calorie chart for its C.E.T. VeggieDent FR3SH chews. Per Virbac:
@@ -77,6 +77,10 @@ Virbac publishes a size and calorie chart for its C.E.T. VeggieDent FR3SH chews.
 | Large | Over 66 lb | 105 kcal |
 
 Virbac says VeggieDent FR3SH can be given once daily. One catch: another Virbac page for its VeggieDent chews puts the line between Medium and Large at 60 lb, not 66. If your dog weighs between 60 and 66 lb, check the size cutoffs printed on the bag before you buy.
+
+Per Virbac, VeggieDent FR3SH contains grain proteins and no animal proteins. If that matters for your dog, read the full ingredient list on the bag.
+
+For puppies, Virbac says to start once they eat solid food with ease, and to watch that the puppy chews the product rather than swallowing it whole.
 
 ## How to pick the right dental chew size
 
