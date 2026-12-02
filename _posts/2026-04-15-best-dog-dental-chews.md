@@ -20,7 +20,7 @@ customer_summary_read_on: 2026-10-28
 **Quick pick:** For a daily dental chew routine, start with the [Greenies Original Dental Dog Treats on Amazon](https://www.amazon.com/dp/B006W6YHHI?th=1&tag=happypetdc-20).
 {: .quick-pick}
 
-Dental chews are treats made to be chewed rather than gulped. Where a maker says what its chew does to plaque or tartar, we quote the maker and say so. Greenies Original is our pick for a once-a-day chew. It comes in sizes by dog weight. OraVet takes a different approach: it names one active ingredient, delmopinol. Whichever chew you buy, it adds to brushing and your vet's dental care. It doesn't replace them.
+Dental chews are treats made to be chewed rather than gulped. Greenies Original is our pick for a once-a-day chew. It comes in sizes by dog weight. OraVet takes a different approach: it names one active ingredient, delmopinol. Whichever chew you buy, it adds to brushing and your vet's dental care. It doesn't replace them.
 
 Choosing a brand is the quick part. The part that trips you up comes after: buying the wrong size, losing track of the calories, and taking the front of the bag at its word. So most of this guide is about those three, with the makers' own numbers where they publish them.
 
