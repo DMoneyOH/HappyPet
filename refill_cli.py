@@ -14,7 +14,9 @@ decision about what may enter products.json lives here, offline:
   resolve --plan plan.json --base b.json
                                        fill each placeholder this run seeded (not
                                        in b.json) from the plan's product, Chewy
-                                       enrichment OFF; drop the ones left unfilled
+                                       enrichment OFF; drop the ones left unfilled.
+                                       A /images/W/<token>/images/I/ image is
+                                       stored in its plain /images/I/ form
   check   --base base.json [--max N]   every seed and resolve rule again, on every
                                        entry not in base.json, plus the auto-merge
                                        gate's refill rule run locally; --max is the
@@ -106,6 +108,21 @@ def topic_problems(t, taken: set) -> list:
     if t.get("topical_sheet") not in rp.VALID_SHEETS:
         bad.append("topical_sheet is not a category board")
     return bad
+
+
+# Amazon product pages now serve the main image under one extra path segment,
+# /images/W/<token>/images/I/<file> (seen as BW_MEDIAX_AVIF_MEASUREMENT_1306696-T4).
+# The token varies, so it is dropped: products.json keeps the plain /images/I/ form,
+# and the rewritten URL must still pass every image rule below.
+W_PATH_IMAGE = re.compile(
+    r"https://m\.media-amazon\.com/images/W/[A-Za-z0-9_-]+/"
+    r"(images/I/[A-Za-z0-9._+-]+\.(?:jpg|jpeg|png|webp))")
+
+
+def plain_amazon_image(url):
+    """The plain /images/I/ form of a W-path product image; anything else unchanged."""
+    m = W_PATH_IMAGE.fullmatch(url) if isinstance(url, str) else None
+    return f"https://m.media-amazon.com/{m.group(1)}" if m else url
 
 
 def product_problems(p) -> list:
@@ -306,6 +323,8 @@ def cmd_resolve(args) -> int:
                 or not automerge_gate.is_placeholder(entry):
             continue
         product = planned[topic]
+        if isinstance(product, dict) and "image" in product:
+            product = {**product, "image": plain_amazon_image(product["image"])}
         bad = product_problems(product) if product is not None else ["no product in the plan"]
         if bad:
             dropped.append({"topic": topic, "reasons": bad})
