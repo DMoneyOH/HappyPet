@@ -13842,6 +13842,59 @@ class TestRefillCli(unittest.TestCase):
             self.assertTrue(rp.validate_candidate(self.product(image=image)), image)
             self.assertTrue(self.cli.product_problems(self.product(image=image)), image)
 
+    # Since 2026-11-08 the product page's main image reads as this form. The prefix is
+    # verbatim from a failing refill run; the logs cut the tail, so it is a fixture tail.
+    W_IMAGE = ("https://m.media-amazon.com/images/W/BW_MEDIAX_AVIF_MEASUREMENT_1306696-T4"
+               "/images/I/71abcXYZ._AC_SX425_.jpg")
+
+    def test_resolve_stores_the_plain_form_of_a_w_path_image(self):
+        self.plan.write_text(json.dumps({"abort": None, "topics": [
+            self.topic(product=self.product(image=self.W_IMAGE))]}), encoding="utf-8")
+        self.assertEqual(self.run_cli("seed", "--plan", str(self.plan))[0], 0)
+        rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
+        self.assertEqual(rc, 0, out)
+        self.assertIn("filled 1, dropped 0", out)
+        final = json.loads(self.head.read_text(encoding="utf-8"))
+        self.assertEqual(final[2]["image"],
+                         "https://m.media-amazon.com/images/I/71abcXYZ._AC_SX425_.jpg")
+        rc, out = self.run_cli("check", "--base", str(self.base))
+        self.assertEqual(rc, 0, out)
+
+    def test_w_path_lookalikes_are_not_rewritten(self):
+        tail = "/images/I/71abcXYZ._AC_SX425_.jpg"
+        for image in (
+                "https://m.media-amazon.com/images/W/A/images/W/B" + tail,
+                "https://m.media-amazon.com/images/W/a/b" + tail,
+                "https://m.media-amazon.com/images/W/a..b" + tail,
+                "https://m.media-amazon.com/images/W/a%2Fb" + tail,
+                "https://m.media-amazon.com/images/W/a.b" + tail,
+                "https://m.media-amazon.com/images/W/a b" + tail,
+                "https://m.media-amazon.com/images/W/" + tail,
+                "https://m.media-amazon.com/images/W/T1/images/G/71abc.jpg",
+                "https://m.media-amazon.com/images/W/T1/images/I/a/b.jpg",
+                "https://m.media-amazon.com/images/W/T1/images/I/01rrzVoKd5L.svg",
+                "https://m.media-amazon.com/images/W/T1/images/I/71abc.jpg?x=1",
+                "https://m.media-amazon.com/images/W/T1/images/I/71abc.jpg\n",
+                "http://m.media-amazon.com/images/W/T1" + tail,
+                "HTTPS://M.MEDIA-AMAZON.COM/images/W/T1" + tail,
+                "https://m.media-amazon.com.evil.com/images/W/T1" + tail,
+                "https://mXmedia-amazon.com/images/W/T1" + tail,
+                "https://evil.com/m.media-amazon.com/images/W/T1" + tail,
+                "https://images-na.ssl-images-amazon.com/images/W/T1" + tail,
+                " https://m.media-amazon.com/images/W/T1" + tail, None):
+            self.assertEqual(self.cli.plain_amazon_image(image), image, repr(image))
+            self.assertTrue(self.cli.product_problems(
+                self.product(image=self.cli.plain_amazon_image(image))), repr(image))
+        self.assertEqual(self.cli.plain_amazon_image(7), 7)
+
+    def test_plain_images_are_left_as_they_are(self):
+        for image in (self.GOOD_IMAGE, "https://m.media-amazon.com/images/I/a.png"):
+            self.assertEqual(self.cli.plain_amazon_image(image), image)
+
+    def test_check_still_holds_a_stored_w_path_image(self):
+        rc, out = self.check([self.full_entry(image=self.W_IMAGE)])
+        self.assertEqual(rc, 1, out)
+
     def test_bad_product_fields(self):
         for over in ({"asin": "B12345678"}, {"image": "https://images-na.ssl-images-amazon.com/x.jpg"},
                      {"name": "Sponsored Ad - Widget"}, {"price": "$19.99"}, {"price": 19.99},
