@@ -34,7 +34,7 @@ Interactive cat toys are the ones that move, hide or hold a reward, so your cat 
 
 A plain toy mouse sits where it lands. An interactive toy gives something back: a ball that rolls away when it's swatted, a light that darts off, a mouse that disappears under fabric, or a treat that only comes out after some pawing. That response is what keeps a cat stalking and pouncing instead of sniffing once and walking off.
 
-Interactive toys fall into two groups. Some your cat plays with on its own, like a ball track, an automatic laser, an electronic mouse or a puzzle board. Others need you, like a wand toy you drag along the floor. All five picks below are in the first group, because the most common reason people shop for interactive cat toys is a cat that needs something to do when nobody is free to play.
+Interactive toys fall into two groups. Some your cat plays with on its own, like a ball track, an automatic laser, an electronic mouse or a puzzle board. Others need you, like a wand toy you drag along the floor. All five picks below are in the first group: they're for a cat that needs something to do when you aren't free to play.
 
 ## Which interactive cat toy fits your cat
 
@@ -155,7 +155,7 @@ Our pick is the Catstages Tower of Tracks, because it needs no batteries and no 
 
 A laser gives your cat nothing to catch. End each session by tossing a physical toy for your cat to pounce on, and keep a toy it can grab around too, like the KONG Refillables or the Frisco Mouse Hunter.
 
-### My cat ignores catnip. Which toy should I pick?
+### Which toy suits a cat that ignores catnip?
 
 Skip the KONG Refillables and go by play style instead. The Tower of Tracks suits a batter, the Frisco Mouse Hunter suits a pouncer, and the Trixie Activity Fun Board suits a cat that cares most about food.
 
@@ -165,6 +165,6 @@ The PetSafe Bolt and the Frisco Mouse Hunter both run on batteries, and neither 
 
 ## Our pick
 
-Most cats that need an interactive toy need one that works without a person on the other end. The Catstages Tower of Tracks does that at the low end of the price range, and its three levels make room for more than one cat. Add the PetSafe Bolt or the Frisco Mouse Hunter for a chaser, the KONG Refillables for a catnip fan, or the Trixie board for a cat that plays for food.
+Most cats that need an interactive toy need one that works without a person on the other end. The Catstages Tower of Tracks does that at the low end of the price range, and its three levels make room for more than one cat. Add the PetSafe Bolt or the Frisco Mouse Hunter for a chaser, the KONG Refillables for a cat that reacts to catnip, or the Trixie board for a cat that plays for food.
 
 [Catstages Tower of Tracks](https://www.amazon.com/dp/B00DT2WL26?th=1&tag=happypetdc-20)
