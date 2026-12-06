@@ -71,17 +71,11 @@ The surface matters just as much. A tight woven or mesh top lets air through and
 
 Measure your dog nose to tail and add a few inches before you settle on a size. A cramped bed pushes a dog to sleep half on the floor, which defeats the purpose. Think about where the bed lives, too. An outdoor cot needs UV-stable fabric and rustproof legs, while an indoor bed can trade weatherproofing for a softer feel. If your dog likes to sprawl on a cool floor indoors, our [dog cooling mat](https://happypetproductreviews.com/beds/best-dog-cooling-mat/) guide covers the other option.
 
+Cleaning deserves a thought before you buy. A woven or mesh top rinses off with a garden hose and dries in the sun, so hair and mud never build up. Fabric that snaps back onto the frame with clips makes the job faster, since you can pop the top off, spray it down, and clip it back on. Skip beds with padded covers that need a washing machine if your dog spends most of the day outdoors, because those covers take hours to dry. A bed that stays clean with little effort is a bed your dog actually keeps using.
+
 ## Shopping for an adjustable dog bed
 
-"Adjustable" means different things on different dog bed listings, so decide which kind you need before you compare.
-
-- **Adjustable height.** Some raised cots let you set the legs at more than one height. A taller setting puts more room under the bed, and a lower one is easier for a small dog to step onto.
-- **Adjustable tension.** Some frames let you tighten the fabric again once it loosens. Sagging comes up in Amazon's review summary for the Coolaroo, so if a bed is going to see years of daily use, a top you can pull tight again is worth looking for.
-- **Adjustable fit.** A bed can't grow with a puppy, so size for the adult dog using the nose-to-tail measurement above.
-
-The three cots in this guide are compared at their listed sizes. If an adjustable feature matters to you, confirm it on the product listing before you buy.
-
-Cleaning deserves a thought before you buy. A woven or mesh top rinses off with a garden hose and dries in the sun, so hair and mud never build up. Fabric that snaps back onto the frame with clips makes the job faster, since you can pop the top off, spray it down, and clip it back on. Skip beds with padded covers that need a washing machine if your dog spends most of the day outdoors, because those covers take hours to dry. A bed that stays clean with little effort is a bed your dog actually keeps using.
+Fit comes first. Measure your dog nose to tail and add a few inches, as above. Then look for a top that pulls drum-tight across the frame, because loose fabric sags. The three cots in this guide are compared at their listed sizes, so if an adjustable feature matters to you, confirm it on the product listing before you buy.
 
 ## How the three compare
 
