@@ -4,8 +4,9 @@ canopy_source.py -- Amazon product data from the Canopy API (canopyapi.co).
 
 Why: Claude in Chrome no longer opens amazon.com, so the refill's browser read is
 gone. Canopy returns the same fields (title, price, stock, main image, rating) as
-JSON. The browser path stays available behind `--amazon-source browser`
-(refill_cli.py) / AMAZON_SOURCE=browser (refill_products.py).
+JSON. The Chrome session's read stays available behind `--amazon-source browser`
+(refill_cli.py); refill_products.py's old PA-API and scrape path behind
+AMAZON_SOURCE=ladder. See docs/refill-manual-resolve.md.
 
 Two documented REST calls, both GET with an `API-KEY` header:
   /api/amazon/search?searchTerm=<q>&domain=US   candidate ASINs for a query
@@ -38,6 +39,7 @@ seen for: a 404, a quota-exhausted answer, an unknown ASIN. Those paths are fail
 by construction, not by observation.
 """
 import datetime
+import http.client
 import json
 import os
 import re
@@ -46,6 +48,8 @@ import urllib.parse
 import urllib.request
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+
+from amazon_common import ASIN_RE, is_sponsored_name, pick_runners_up
 
 API_ROOT = "https://rest.canopyapi.co/api/amazon"
 KEY_ENV = "CANOPY_API_KEY"
@@ -59,7 +63,6 @@ MIN_RATINGS = 100           # substantial review count"
 TIMEOUT = 30
 MAX_BODY = 2_000_000
 USER_AGENT = "happypet-refill/1.0"
-ASIN_RE = re.compile(r"^B0[A-Z0-9]{8}$")
 UPC_RE = re.compile(r"^[0-9]{12,14}$")
 # Characters refill_cli's text rule refuses (automerge_gate._TEXT_FORBIDDEN; a test
 # keeps the two equal). Amazon titles carry them, mostly inch marks (5").
@@ -285,7 +288,7 @@ def parse_search(body) -> list:
             continue
         if not (isinstance(title, str) and title.strip()):
             continue
-        if title.strip().lower().startswith("sponsored"):
+        if is_sponsored_name(title):
             continue
         seen.add(asin)
         out.append({"asin": asin, "title": title.strip()})
@@ -305,6 +308,10 @@ class CanopyClient:
         self.calls = 0             # this run's; the month's are in the ledger
         self.skipped = []          # why a candidate was held, for the run's log
         self._open = opener or _OPENER.open
+
+    def contains_key(self, text: str) -> bool:
+        """Whether `text` holds the API key, so a caller can refuse to keep it."""
+        return self._key in text
 
     def __repr__(self) -> str:
         return f"CanopyClient(calls={self.calls})"
@@ -329,7 +336,9 @@ class CanopyClient:
                 raise CanopyQuotaError(
                     f"Canopy quota or rate limit hit (HTTP {exc.code})") from None
             raise CanopyError(f"Canopy answered HTTP {exc.code}") from None
-        except (urllib.error.URLError, OSError) as exc:
+        except (OSError, http.client.HTTPException) as exc:
+            # URLError, timeouts and resets are OSErrors; IncompleteRead and its kin are
+            # HTTPExceptions, which are not.
             raise CanopyError(f"Canopy request failed ({type(exc).__name__})") from None
         if len(raw) > MAX_BODY:
             raise CanopyError("Canopy response is larger than expected")
@@ -379,23 +388,11 @@ def screen(card: dict, strict: bool = True) -> str | None:
     return None
 
 
-def _brand(title: str) -> str:
-    return title.split()[0].lower() if title.split() else ""
-
-
 def _runners_up(top_title: str, titles: list) -> str:
     """Up to two other search titles, shortened (short_name), one per brand, none from
     the pick's brand. Whole titles run to 180 characters, and two of them are over the
     200 the text rule allows."""
-    brands, out = {_brand(top_title)}, []
-    for t in titles:
-        name = short_name(t)
-        if name and _brand(name) not in brands:
-            brands.add(_brand(name))
-            out.append(name)
-        if len(out) == 2:
-            break
-    return "; ".join(out)
+    return "; ".join(pick_runners_up(top_title, titles, shorten=short_name))
 
 
 def find_product(client: CanopyClient, query: str, exclude=frozenset()) -> dict | None:
@@ -420,3 +417,19 @@ def find_product(client: CanopyClient, query: str, exclude=frozenset()) -> dict 
         others = [x["title"] for x in results if x["asin"] != r["asin"]]
         return {**card, "runners_up": _runners_up(r["title"], others)}
     return None
+
+
+def lookup(client: CanopyClient, query: str, asin=None, exclude=frozenset()) -> dict | None:
+    """The card for one topic: by ASIN when `asin` is a real one (a plan's choice, or
+    an entry that already has its ASIN), else by searching `query`. A chosen ASIN only
+    has to be in stock; a search candidate must also pass screen(). None when nothing
+    is usable."""
+    if not (isinstance(asin, str) and ASIN_RE.fullmatch(asin)):
+        return find_product(client, query, exclude)
+    card = client.product(asin)
+    if card is None:
+        return None
+    if why := screen(card, strict=False):
+        client.skipped.append(f"{asin}: {why}")
+        return None
+    return card

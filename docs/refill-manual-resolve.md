@@ -61,3 +61,36 @@ full history and evidence). Until PA-API keys are available, resolve
   luck -- it is blocked, not flaky (see the design doc for evidence).
 - Do not hand-edit `products.json` directly -- always go through
   `manual_resolve.py` so the ASIN-shape/image-host/sponsored-name gates run.
+
+## Canopy API (the default source since 2026-12-07)
+
+Claude in Chrome no longer opens amazon.com, so products are looked up through the
+Canopy API (`canopy_source.py`) instead of being read off the page. The manual flow
+above still works and stays the fallback.
+
+Switches. They are different choices, so they have different names:
+
+| Where | Setting | Values | Meaning |
+|---|---|---|---|
+| `refill_cli.py resolve` | `--amazon-source` | `canopy` (default), `browser` | `canopy`: look each product up through Canopy. `browser`: use the product the Chrome session read off the page, as before. |
+| `run-refill.ps1` | `-AmazonSource` | `canopy` (default), `browser` | The same choice for the whole run: `browser` starts Chrome and the SiteStripe session. |
+| `refill_products.py` | `AMAZON_SOURCE` env | `canopy` (default), `ladder` | `canopy`: Canopy alone; a topic it cannot fill is held. `ladder`: the old PA-API, then anonymous scrape, with no Canopy call. |
+
+Environment variables:
+
+- `CANOPY_API_KEY`: the key. Read from the environment only, sent as the `API-KEY`
+  header, never logged. `run-refill.ps1` injects it into the `resolve` step alone, through
+  `with-secrets.ps1 -Only -ById` (Bitwarden name `CANOPY_API_KEY`).
+- `CANOPY_MONTHLY_QUOTA`: calls allowed per calendar month. Default 100 (the Hobby plan).
+- `CANOPY_USAGE_FILE`: the usage ledger, `{"month", "count"}`. Default
+  `~/happypet-refill/work/canopy-usage.json`. Written before each call; a call that would pass
+  the quota is refused. Canopy shows no usage figure, so this local count is the only one.
+
+Failure: a rejected key (401/403), a quota or rate limit (402/429), any other error
+status except 404, a dropped connection, a spent quota or an unreadable ledger stops the
+run with exit 2 and the line `CANOPY ABORT (...)`. Nothing is written to `products.json`.
+A 404, a sold-out product or a body that does not match the documented shape holds that
+one topic only.
+
+`capture_canopy_fixtures.py` records one real search body and one real product body (2
+calls) into `_test_fixtures/canopy/`, which is gitignored: third-party data stays local.

@@ -65,7 +65,7 @@ def capture(client, term: str, asin: str, out_dir: Path) -> list:
         if body is None:
             raise SystemExit(f"{path}: Canopy answered 404; nothing written for it")
         text = json.dumps(body, indent=2, ensure_ascii=False)
-        if client._key in text:              # a body that echoes the key is never kept
+        if client.contains_key(text):              # a body that echoes the key is never kept
             raise SystemExit(f"{path}: the response contained the API key; not written")
         (out_dir / name).write_text(text + "\n", encoding="utf-8")
         written.append((out_dir / name, _shape(body)))

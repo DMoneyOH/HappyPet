@@ -57,6 +57,7 @@ from json_io import CorruptJSONError, read_json, write_products
 import automerge_gate
 import canopy_source
 import categories
+from amazon_common import ASIN_RE
 import generate_posts as gp
 import refill_products as rp
 
@@ -317,29 +318,21 @@ def cmd_seed(args) -> int:
 
 
 def canopy_product(client, entry: dict, plan_product, exclude: set):
-    """The product for one seeded placeholder, from Canopy. A plan product that names
-    an ASIN is looked up by it (the plan's other fields are ignored, except upc and
-    runners_up, which Canopy does not give); otherwise the topic's amazon_search_query
-    is searched. None when nothing usable. Fatal Canopy errors propagate."""
-    asin = plan_product.get("asin") if isinstance(plan_product, dict) else None
-    if isinstance(asin, str) and canopy_source.ASIN_RE.fullmatch(asin):
-        card = client.product(asin)
-        if card is None:
-            return None
-        if why := canopy_source.screen(card, strict=False):
-            client.skipped.append(f"{asin}: {why}")
-            return None
-        extras = {k: plan_product[k] for k in ("runners_up", "upc") if plan_product.get(k)}
-        if card.get("upc"):
-            extras["upc"] = card["upc"]       # Canopy's barcode beats a typed one
-    else:
-        card = canopy_source.find_product(client, entry.get("amazon_search_query"), exclude)
-        if card is None:
-            return None
-        extras = {}
+    """The product for one seeded placeholder, from Canopy. Looked up by ASIN when the
+    plan product names one, or the entry already carries a real one (the plan's other
+    fields are ignored, except upc and runners_up, which Canopy may not give);
+    otherwise the topic's amazon_search_query is searched. None when nothing usable.
+    Fatal Canopy errors propagate."""
+    plan = plan_product if isinstance(plan_product, dict) else {}
+    asin = next((a for a in (plan.get("asin"), entry.get("asin"))
+                 if isinstance(a, str) and ASIN_RE.fullmatch(a)), None)
+    card = canopy_source.lookup(client, entry.get("amazon_search_query"), asin, exclude)
+    if card is None:
+        return None
+    extras = {k: plan[k] for k in ("runners_up", "upc") if asin and plan.get(k)}
     return {**{k: card[k] for k in ("name", "asin", "image", "price", "stars")},
             **{k: card[k] for k in ("runners_up", "upc") if card.get(k)},
-            **extras}
+            **extras, **({"upc": card["upc"]} if card.get("upc") else {})}
 
 
 def cmd_resolve(args) -> int:
