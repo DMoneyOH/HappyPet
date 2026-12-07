@@ -61,6 +61,12 @@ MAX_BODY = 2_000_000
 USER_AGENT = "happypet-refill/1.0"
 ASIN_RE = re.compile(r"^B0[A-Z0-9]{8}$")
 UPC_RE = re.compile(r"^[0-9]{12,14}$")
+# Characters refill_cli's text rule refuses (automerge_gate._TEXT_FORBIDDEN; a test
+# keeps the two equal). Amazon titles carry them, mostly inch marks (5").
+FORBIDDEN_TEXT = '"`\\<>'
+NAME_SHORT_MAX = 64         # one runner-up name; existing entries run 30 to 60
+_NAME_CUTS = re.compile(r", | - | – | — | \| |: |;| \(|\uff08")
+_NAME_TAIL = frozenset({"for", "and", "with", "of", "the", "in", "a", "an", "to", "&", "-"})
 
 
 class CanopyError(RuntimeError):
@@ -170,6 +176,32 @@ class UsageLedger:
 
 # ------------------------------------------------------------------- parsing
 
+def clean_text(text: str) -> str:
+    """Forbidden characters removed, control characters and runs of whitespace made
+    single spaces, edges stripped."""
+    text = "".join(" " if not ch.isprintable() else ch for ch in text
+                   if ch not in FORBIDDEN_TEXT)
+    return " ".join(text.split())
+
+
+def short_name(title: str) -> str:
+    """A product title as a runner-up name: brand and product form, under
+    NAME_SHORT_MAX. Cut at the first comma, dash, colon, semicolon, pipe or bracket
+    that leaves at least three words, else at a word boundary; a dangling joining
+    word is dropped. A semicolon never survives: it separates runner-ups."""
+    t = clean_text(title)
+    for m in _NAME_CUTS.finditer(t):
+        if len(t[:m.start()].split()) >= 3:
+            t = t[:m.start()]
+            break
+    if len(t) > NAME_SHORT_MAX:
+        t = t[:NAME_SHORT_MAX + 1].rsplit(" ", 1)[0]
+    words = t.replace(";", " ").split()
+    while words and words[-1].lower() in _NAME_TAIL:
+        words.pop()
+    return " ".join(words).rstrip(",:-")
+
+
 def _node(body, key: str):
     """body[key], or body["data"][key]. Raises CanopyShapeError when neither exists."""
     if isinstance(body, dict):
@@ -196,6 +228,7 @@ def parse_product(body, asin: str) -> dict | None:
     if node.get("asin") not in (None, asin):
         raise CanopyShapeError("the response is for a different ASIN")
     title, image = node.get("title"), node.get("mainImageUrl")
+    title = clean_text(title) if isinstance(title, str) else title
     if not (isinstance(title, str) and title.strip()):
         raise CanopyShapeError("title is missing")
     if not (isinstance(image, str) and image.strip()):
@@ -351,12 +384,15 @@ def _brand(title: str) -> str:
 
 
 def _runners_up(top_title: str, titles: list) -> str:
-    """Up to two other search titles, one per brand, none from the pick's brand."""
+    """Up to two other search titles, shortened (short_name), one per brand, none from
+    the pick's brand. Whole titles run to 180 characters, and two of them are over the
+    200 the text rule allows."""
     brands, out = {_brand(top_title)}, []
     for t in titles:
-        if _brand(t) not in brands:
-            brands.add(_brand(t))
-            out.append(t)
+        name = short_name(t)
+        if name and _brand(name) not in brands:
+            brands.add(_brand(name))
+            out.append(name)
         if len(out) == 2:
             break
     return "; ".join(out)

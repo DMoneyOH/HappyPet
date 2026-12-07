@@ -14415,6 +14415,24 @@ class TestRefillCli(unittest.TestCase):
         self.assertEqual([e["asin"] for e in final[2:]], ["B0AAAAAAA1", "B0AAAAAAA2"])
         self.assertEqual(len(http.requests), 4)       # the queued ASIN cost no lookup
 
+    def test_a_search_over_real_long_titles_fills_instead_of_dropping_on_runners_up(self):
+        # The 12-07 live test: both searched topics were dropped with "runners_up is
+        # too long" because the two other titles were joined whole.
+        self.seed_topics(self.topic())
+        self.canopy_http(
+            self.search_hits(("B0AAAAAAA1", "Acme Widget for Dogs"),
+                             ("B0AAAAAAA2", LONG_TITLE_XIUGOAL), ("B0AAAAAAA3", LONG_TITLE_NBONE),
+                             ("B0AAAAAAA4", INCH_TITLE)),
+            canopy_product_body(title=LONG_TITLE_BEIKER))
+        rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
+        self.assertEqual(rc, 0, out)
+        self.assertIn("filled 1, dropped 0", out)
+        e = json.loads(self.head.read_text(encoding="utf-8"))[2]
+        self.assertEqual(e["runners_up"],
+                         "XIUGOAL Pink Puppy Toys for Boredom; N-Bone Puppy Teething Sticks")
+        rc, out = self.run_cli("check", "--base", str(self.base))
+        self.assertEqual(rc, 0, out)
+
     def test_a_w_path_image_from_canopy_is_stored_plain(self):
         self.seed_topics(self.topic(product={"asin": "B0ABCD1234"}))
         self.canopy_http(canopy_product_body(mainImageUrl=self.W_IMAGE))
@@ -18151,6 +18169,92 @@ class TestCanopyClient(unittest.TestCase):
         handler = cs._NoRedirect()
         self.assertIsNone(handler.redirect_request(
             req, None, 302, "Found", {}, "https://evil.example/steal"))
+
+
+# Real titles from the 2026-12-07 puppy-teething search capture: long Amazon listing
+# titles, one with inch marks. The live test dropped both searched topics with
+# "runners_up is too long" because the two runner-up titles were joined whole.
+LONG_TITLE_XIUGOAL = ("XIUGOAL Pink Puppy Toys for Boredom - 23 Pack Puppy Chew Toys for Teething, "
+                      "Interactive Dog Toys for Puppies, Cute Small Dog Toys with Treat Ball, "
+                      "Squeaky Dog Chew Toys and Ropes")
+LONG_TITLE_NBONE = ("N-Bone Puppy Teething Sticks, Peanut Butter Flavor, Natural Puppy Chew Sticks "
+                    "& Teething Treats, SQF Certified, Made with Rice Flour for Easy Digestion, "
+                    "Calcium Enriched (3.7oz)")
+LONG_TITLE_BEIKER = ("Beiker Dog Teething Chew Toys - 15 Pack Small Medium Breed Puppy Toy, Variety "
+                     "Dogs Rope Chew Toys Bundle for Boredom, Pet Interactive Squeaky Treat "
+                     "Dispensing Ball for Puppies")
+INCH_TITLE = 'Pupstages Dogwood Stick Dog Chew Toy, Made in USA, Small, 5.4"'
+
+
+class TestCanopyNames(unittest.TestCase):
+    def test_short_name_keeps_the_brand_and_product_form(self):
+        import canopy_source as cs
+        for title, expected in (
+                (LONG_TITLE_XIUGOAL, "XIUGOAL Pink Puppy Toys for Boredom"),
+                (LONG_TITLE_NBONE, "N-Bone Puppy Teething Sticks"),
+                (LONG_TITLE_BEIKER, "Beiker Dog Teething Chew Toys"),
+                (INCH_TITLE, "Pupstages Dogwood Stick Dog Chew Toy"),
+                ("6 Pack Puppy Teething Chew Toys, Soft Dental Dog Toys for Small Dogs",
+                 "6 Pack Puppy Teething Chew Toys"),
+                ("Nylabone Puppy Pacifier Chew Toy", "Nylabone Puppy Pacifier Chew Toy"),
+                ("Acme Widget (Pack of 2)", "Acme Widget (Pack of 2)"),     # head under 3 words: no cut
+                ("Acme Widget Large Dog Bed (Grey)", "Acme Widget Large Dog Bed"),
+                ("Brand Soft Cozy Cat Bed; Washable", "Brand Soft Cozy Cat Bed"),
+                ("Brand Soft Cozy Cat Bed | Washable", "Brand Soft Cozy Cat Bed"),
+                ("Brand Soft Cozy Cat Bed: Washable", "Brand Soft Cozy Cat Bed"),
+                ("Brand, Soft Cozy Cat Bed Washable", "Brand, Soft Cozy Cat Bed Washable"),
+                ("Brand Cat; Bed Soft Toy", "Brand Cat Bed Soft Toy"),    # a runner-up never holds a ;
+        ):
+            with self.subTest(title=title):
+                self.assertEqual(cs.short_name(title), expected)
+
+    def test_a_title_with_no_delimiter_is_cut_at_a_word_boundary_under_the_limit(self):
+        import canopy_source as cs
+        title = ("Beiker 20 Pack Puppy Chew Toys Dog Teething Toys for Puppies Small Dogs "
+                 "and Large Breeds")
+        out = cs.short_name(title)
+        self.assertEqual(out, "Beiker 20 Pack Puppy Chew Toys Dog Teething Toys for Puppies")
+        self.assertLessEqual(len(out), cs.NAME_SHORT_MAX)
+        self.assertTrue(title.startswith(out))
+        # a trailing joining word is dropped rather than left dangling
+        self.assertEqual(cs.short_name("A" * 5 + " Dog Chew Toy Set for Puppies and the " + "x" * 40),
+                         "AAAAA Dog Chew Toy Set for Puppies")
+
+    def test_forbidden_characters_never_survive(self):
+        import canopy_source as cs
+        import automerge_gate
+        self.assertEqual(set(cs.FORBIDDEN_TEXT), set(automerge_gate._TEXT_FORBIDDEN))
+        self.assertEqual(cs.clean_text(' Dog\t Toy 5"  <b>Big</b> `x` \\ \n'),
+                         "Dog Toy 5 bBig/b x")
+        self.assertEqual(cs.short_name('Brand "Pro" Chew Toy 8.5", Soft'), "Brand Pro Chew Toy 8.5")
+
+    def test_the_product_name_is_cleaned_not_dropped(self):
+        import canopy_source as cs
+        import automerge_gate
+        card = cs.parse_product(canopy_product_body(title=INCH_TITLE), "B0ABCD1234")
+        self.assertEqual(card["name"], "Pupstages Dogwood Stick Dog Chew Toy, Made in USA, Small, 5.4")
+        self.assertIsNone(automerge_gate.text_problem("name", card["name"], 200))
+        with self.assertRaises(cs.CanopyShapeError):
+            cs.parse_product(canopy_product_body(title='"`<>'), "B0ABCD1234")
+
+    def test_runners_up_for_long_real_titles_fit_the_gates_text_rule(self):
+        import canopy_source as cs
+        import automerge_gate
+        out = cs._runners_up("Acme Widget", [LONG_TITLE_XIUGOAL, LONG_TITLE_NBONE,
+                                             LONG_TITLE_BEIKER])
+        self.assertEqual(out, "XIUGOAL Pink Puppy Toys for Boredom; N-Bone Puppy Teething Sticks")
+        self.assertIsNone(automerge_gate.text_problem("runners_up", out, 200))
+        # the old behaviour, for the record: two whole titles are over the limit
+        self.assertGreater(len("; ".join([LONG_TITLE_XIUGOAL, LONG_TITLE_NBONE])), 200)
+
+    def test_runners_up_skip_the_picks_brand_and_repeated_brands_and_empty_results(self):
+        import canopy_source as cs
+        self.assertEqual(cs._runners_up(
+            "Nylabone Puppy Pacifier Chew Toy",
+            ["Nylabone Puppy Chew Ring, Small", "Benebone Puppy Teething Toy, Chicken",
+             "Benebone Wishbone Dog Chew, Large", "Kong Puppy Binkie, Medium", '"`<>']),
+            "Benebone Puppy Teething Toy; Kong Puppy Binkie")
+        self.assertEqual(cs._runners_up("Acme Widget", []), "")
 
 
 class TestCanopyFindProduct(unittest.TestCase):
