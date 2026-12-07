@@ -17777,10 +17777,11 @@ class TestIndexNow(unittest.TestCase):
 
 # ---------------------------------------------------------------------------
 # Canopy API as the Amazon data source (replaces the browser read; browser stays
-# behind --amazon-source). Fixtures below are DOC-DERIVED, not recorded: no live call
-# has been made yet, so the response bodies are the documented shapes
-# (docs.canopyapi.co: REST /api/amazon/product and /api/amazon/search). When real
-# bodies are captured into _test_fixtures/canopy/, TestCanopyRealBodies runs them.
+# behind --amazon-source). The fixtures below are hand-written to the shapes checked
+# against a real search body and a real product body on 2026-12-07
+# (capture_canopy_fixtures.py). Those two raw bodies stay out of git, because they are
+# third-party Amazon data in a public repo, so TestCanopyRealBodies runs them only
+# where they exist, in _test_fixtures/canopy/.
 # ---------------------------------------------------------------------------
 
 CANOPY_GOOD_IMAGE = "https://m.media-amazon.com/images/I/71abcXYZ._AC_SL1500_.jpg"
@@ -17836,7 +17837,7 @@ class TestCanopyParsers(unittest.TestCase):
         self.assertEqual(cs.parse_product(canopy_product_body(), self.ASIN), {
             "asin": "B0ABCD1234", "name": "Acme Widget for Dogs, Medium",
             "image": CANOPY_GOOD_IMAGE, "price": "24.99", "stars": 4.6,
-            "ratings_total": 1234, "in_stock": True})
+            "ratings_total": 1234, "in_stock": True, "upc": None})
 
     def test_a_data_wrapper_is_accepted_too(self):
         import canopy_source as cs
@@ -17871,6 +17872,31 @@ class TestCanopyParsers(unittest.TestCase):
                 with self.assertRaises(cs.CanopyShapeError):
                     cs.parse_product(canopy_product_body(**over), self.ASIN)
 
+    def test_the_barcode_comes_from_the_upc_and_gtin_spec_rows(self):
+        import canopy_source as cs
+        def card(specs):
+            return cs.parse_product(canopy_product_body(technicalSpecifications=specs),
+                                    self.ASIN)["upc"]
+        row = lambda n, v: {"name": n, "value": v}
+        self.assertEqual(card([row("UPC", "035585356136"), row("GTIN", "035585356136")]),
+                         "035585356136")
+        self.assertEqual(card([row("GTIN", " 00035585356136 ")]), "00035585356136")
+        self.assertEqual(card([row("Brand Name", "035585356136")]), None)
+        self.assertEqual(card([row("UPC", "035585356136"), row("GTIN", "035585356143")]), None)
+        for bad in ("12345", "03558535613X", "035585356136 035585356143", "", None, 35585356136):
+            with self.subTest(bad=bad):
+                self.assertIsNone(card([row("UPC", bad)]))
+        self.assertIsNone(card([]))
+        self.assertIsNone(card(None))
+        self.assertIsNone(card([None, "x", {"name": "UPC"}]))
+
+    def test_a_body_for_another_asin_is_a_shape_error(self):
+        import canopy_source as cs
+        with self.assertRaises(cs.CanopyShapeError):
+            cs.parse_product(canopy_product_body(asin="B0ZZZZZZZ9"), self.ASIN)
+        self.assertEqual(cs.parse_product(canopy_product_body(asin=self.ASIN), self.ASIN)["asin"],
+                         self.ASIN)
+
     def test_a_null_ratings_total_is_allowed_and_kept_as_none(self):
         import canopy_source as cs
         card = cs.parse_product(canopy_product_body(ratingsTotal=None), self.ASIN)
@@ -17899,10 +17925,13 @@ class TestCanopyParsers(unittest.TestCase):
             {"asin": "B0AAAAAAA4"},
             "junk", None,
             {"asin": "B0AAAAAAA5", "title": "Fifth Widget Thing"},
+            {"asin": "B0AAAAAAA6", "title": "Paid Placement Widget", "sponsored": True},
+            {"asin": "B0AAAAAAA7", "title": "Organic Widget", "sponsored": False},
             {"asin": "B0AAAAAAA1", "title": "First Widget Thing again"}])
         self.assertEqual(cs.parse_search(body), [
             {"asin": "B0AAAAAAA1", "title": "First Widget Thing"},
-            {"asin": "B0AAAAAAA5", "title": "Fifth Widget Thing"}])
+            {"asin": "B0AAAAAAA5", "title": "Fifth Widget Thing"},
+            {"asin": "B0AAAAAAA7", "title": "Organic Widget"}])
 
     def test_search_shape_errors(self):
         import canopy_source as cs
@@ -18207,8 +18236,8 @@ class TestCanopyFindProduct(unittest.TestCase):
 
 class TestCanopyRealBodies(unittest.TestCase):
     """Runs the parsers over bodies captured from the live API into
-    _test_fixtures/canopy/ (search_*.json, product_B0*.json). Skipped until a capture
-    exists; the first capture is what verifies the doc-derived shapes above."""
+    _test_fixtures/canopy/ (search_*.json, product_B0*.json), which is gitignored.
+    Skipped where no capture exists, CI included."""
 
     DIR = Path(__file__).parent / "_test_fixtures" / "canopy"
 
@@ -18217,16 +18246,29 @@ class TestCanopyRealBodies(unittest.TestCase):
         searches = sorted(self.DIR.glob("search_*.json"))
         products = sorted(self.DIR.glob("product_B0*.json"))
         if not (searches or products):
-            self.skipTest("no live capture yet")
+            self.skipTest("no live capture here (the captured bodies are not committed)")
         for p in searches:
             with self.subTest(p.name):
-                results = cs.parse_search(json.loads(p.read_text(encoding="utf-8")))
+                raw = json.loads(p.read_text(encoding="utf-8"))
+                results = cs.parse_search(raw)
                 self.assertTrue(results, "a real search returned no usable results")
+                listed = raw["data"]["amazonProductSearchResults"]["productResults"]["results"]
+                # An ASIN can be listed both as a paid placement and as an organic
+                # result; the organic entry is the one that stays.
+                organic = {r["asin"] for r in listed if not r.get("sponsored")}
+                self.assertEqual({r["asin"] for r in results}, organic)
+                if p.name == "search_puppy-teething-chew-toys.json":   # the 12-07 capture
+                    self.assertEqual((len(listed), len(results)), (70, 48))
+                    self.assertEqual(results[0]["asin"], "B09SHZ791K")
         for p in products:
             with self.subTest(p.name):
                 asin = p.stem.split("_", 1)[1]
                 card = cs.parse_product(json.loads(p.read_text(encoding="utf-8")), asin)
                 self.assertEqual(card["asin"], asin)
+                import refill_cli
+                self.assertEqual(refill_cli.product_problems(
+                    {k: card[k] for k in ("name", "asin", "image", "price", "stars")}), [])
+                self.assertTrue(card["upc"] is None or re.fullmatch(r"[0-9]{12,14}", card["upc"]))
 
 
 class TestRefillProductsCanopyRung(unittest.TestCase):

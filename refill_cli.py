@@ -330,13 +330,15 @@ def canopy_product(client, entry: dict, plan_product, exclude: set):
             client.skipped.append(f"{asin}: {why}")
             return None
         extras = {k: plan_product[k] for k in ("runners_up", "upc") if plan_product.get(k)}
+        if card.get("upc"):
+            extras["upc"] = card["upc"]       # Canopy's barcode beats a typed one
     else:
         card = canopy_source.find_product(client, entry.get("amazon_search_query"), exclude)
         if card is None:
             return None
         extras = {}
     return {**{k: card[k] for k in ("name", "asin", "image", "price", "stars")},
-            **({"runners_up": card["runners_up"]} if card.get("runners_up") else {}),
+            **{k: card[k] for k in ("runners_up", "upc") if card.get(k)},
             **extras}
 
 

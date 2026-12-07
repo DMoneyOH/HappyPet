@@ -31,9 +31,11 @@ The key comes from the CANOPY_API_KEY environment variable only. It is sent as a
 header, never put in a URL, an argument, a log line or an exception message.
 Redirects are refused: following one would re-send the header to wherever it points.
 
-Response shapes are the documented ones and are UNVERIFIED against a real body until
-one is captured into _test_fixtures/canopy/ (capture_canopy_fixtures.py). The parsers
-accept the body either bare or under a `data` key.
+Response shapes: checked on 2026-12-07 against one real search body and one real
+product body (capture_canopy_fixtures.py). Both come wrapped as {"data": {...}}; the
+parsers also accept the bare form the docs' examples show. What no real body has been
+seen for: a 404, a quota-exhausted answer, an unknown ASIN. Those paths are fail-closed
+by construction, not by observation.
 """
 import datetime
 import json
@@ -58,6 +60,7 @@ TIMEOUT = 30
 MAX_BODY = 2_000_000
 USER_AGENT = "happypet-refill/1.0"
 ASIN_RE = re.compile(r"^B0[A-Z0-9]{8}$")
+UPC_RE = re.compile(r"^[0-9]{12,14}$")
 
 
 class CanopyError(RuntimeError):
@@ -190,6 +193,8 @@ def parse_product(body, asin: str) -> dict | None:
         return None
     if not isinstance(node, dict):
         raise CanopyShapeError("amazonProduct is not an object")
+    if node.get("asin") not in (None, asin):
+        raise CanopyShapeError("the response is for a different ASIN")
     title, image = node.get("title"), node.get("mainImageUrl")
     if not (isinstance(title, str) and title.strip()):
         raise CanopyShapeError("title is missing")
@@ -215,12 +220,23 @@ def parse_product(body, asin: str) -> dict | None:
             raise CanopyShapeError("ratingsTotal is not a whole number")
     return {"asin": asin, "name": title.strip(), "image": image.strip(),
             "price": f"{cents:.2f}", "stars": stars,
-            "ratings_total": total, "in_stock": in_stock}
+            "ratings_total": total, "in_stock": in_stock, "upc": _upc(node)}
+
+
+def _upc(node: dict) -> str | None:
+    """The barcode from technicalSpecifications (rows named UPC or GTIN), only when
+    every such row that holds 12 to 14 digits holds the same one."""
+    specs = node.get("technicalSpecifications")
+    found = {str(row.get("value")).strip() for row in specs if isinstance(row, dict)
+             and row.get("name") in ("UPC", "GTIN")} if isinstance(specs, list) else set()
+    found = {v for v in found if UPC_RE.match(v)}
+    return found.pop() if len(found) == 1 else None
 
 
 def parse_search(body) -> list:
-    """[{asin, title}] in result order: real ASINs and non-empty, non-sponsored titles
-    only, each ASIN once. Raises CanopyShapeError when the results list is missing."""
+    """[{asin, title}] in result order: real ASINs and non-empty titles only, no
+    sponsored result (Canopy's `sponsored` flag, or "Sponsored" opening the title),
+    each ASIN once. Raises CanopyShapeError when the results list is missing."""
     node = _node(body, "amazonProductSearchResults")
     results = (node.get("productResults") or {}).get("results") if isinstance(node, dict) else None
     if not isinstance(results, list):
@@ -230,6 +246,8 @@ def parse_search(body) -> list:
         if not isinstance(r, dict):
             continue
         asin, title = r.get("asin"), r.get("title")
+        if r.get("sponsored"):
+            continue
         if not (isinstance(asin, str) and ASIN_RE.fullmatch(asin) and asin not in seen):
             continue
         if not (isinstance(title, str) and title.strip()):
