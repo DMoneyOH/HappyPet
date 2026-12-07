@@ -24,11 +24,11 @@ Your dog limps back from the trail with a torn paw pad, and the nearest clinic s
 - For the glovebox: ARCA PET Cat & Dog First Aid Kit for Car
 - For trail days: Adventure Medical Kits Trail Dog Medical Kit
 
-### Featured pick: Dog First Aid Kit - Vet-Approved Emergency Kit for Dogs & Cats - Essential
+### Featured pick: Dog First Aid Kit
 
 We picked the [Dog First Aid Kit](https://www.amazon.com/dp/B0B1W5R11Y?tag=happypetdc-20) because it handles cats and dogs in a single case. Most budget kits lean toward one species. This one names both, which matters if a cat and a dog share your space and you only want one kit to keep track of.
 
-Treat it as a base, not a finished product. Open it the day it arrives and learn where each item lives, because digging through pouches while a paw bleeds wastes minutes you do not have. Tuck in your pet's own medications and a card with your clinic's number. If your dog weighs a lot, plan on extra wrap, since a big leg eats through a small roll fast. A 4.8/5 star rating (as of Oct 11, 2026) on Amazon gives us some confidence in the base you start from.
+Treat it as a base, not a finished product. Open it the day it arrives and learn where each item lives, because digging through pouches while a paw bleeds wastes minutes you do not have. Tuck in your pet's own medications and a card with your clinic's number. If your dog weighs a lot, plan on extra wrap, since a big leg eats through a small roll fast. A 4.8/5 star rating (as of Oct 11, 2026) on Amazon makes it a reasonable base to start from.
 
 Pros:
 - One kit covers dogs and cats
