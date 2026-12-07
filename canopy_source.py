@@ -43,13 +43,14 @@ import http.client
 import json
 import os
 import re
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from amazon_common import ASIN_RE, is_sponsored_name, pick_runners_up
+from amazon_common import ASIN_RE, is_sponsored_name
 
 API_ROOT = "https://rest.canopyapi.co/api/amazon"
 KEY_ENV = "CANOPY_API_KEY"
@@ -57,7 +58,8 @@ QUOTA_ENV = "CANOPY_MONTHLY_QUOTA"
 USAGE_FILE_ENV = "CANOPY_USAGE_FILE"
 DEFAULT_MONTHLY_QUOTA = 100     # the Hobby plan
 MAX_QUOTA = 1_000_000
-MAX_CANDIDATES = 3          # product lookups spent on one query
+MAX_LOOKUPS = 5             # product lookups spent on one query: the pick and its runner-ups
+RUNNER_UPS = 2              # other-brand products that also pass, named in `runners_up`
 MIN_STARS = 4.0             # the session prompt's "4.0 stars or more with a
 MIN_RATINGS = 100           # substantial review count"
 TIMEOUT = 30
@@ -67,8 +69,9 @@ UPC_RE = re.compile(r"^[0-9]{12,14}$")
 # Characters refill_cli's text rule refuses (automerge_gate._TEXT_FORBIDDEN; a test
 # keeps the two equal). Amazon titles carry them, mostly inch marks (5").
 FORBIDDEN_TEXT = '"`\\<>'
+NAME_MAX = 100              # a product name: brand plus product form, a clause or two
 NAME_SHORT_MAX = 64         # one runner-up name; existing entries run 30 to 60
-_NAME_CUTS = re.compile(r", | - | – | — | \| |: |;| \(|\uff08")
+_NAME_CUTS = re.compile(r", | - | – | — | \| |: |;|\s?\(")
 _NAME_TAIL = frozenset({"for", "and", "with", "of", "the", "in", "a", "an", "to", "&", "-"})
 
 
@@ -180,29 +183,90 @@ class UsageLedger:
 # ------------------------------------------------------------------- parsing
 
 def clean_text(text: str) -> str:
-    """Forbidden characters removed, control characters and runs of whitespace made
-    single spaces, edges stripped."""
+    """Compatibility-normalized (full-width brackets and letters become plain ones),
+    forbidden characters removed, control characters and runs of whitespace made single
+    spaces, edges stripped."""
+    text = unicodedata.normalize("NFKC", text)
     text = "".join(" " if not ch.isprintable() else ch for ch in text
                    if ch not in FORBIDDEN_TEXT)
     return " ".join(text.split())
 
 
-def short_name(title: str) -> str:
-    """A product title as a runner-up name: brand and product form, under
-    NAME_SHORT_MAX. Cut at the first comma, dash, colon, semicolon, pipe or bracket
-    that leaves at least three words, else at a word boundary; a dangling joining
-    word is dropped. A semicolon never survives: it separates runner-ups."""
+def short_name(title: str, limit: int = NAME_SHORT_MAX) -> str:
+    """A product title cut to product form, under `limit`. Cut at the first comma,
+    dash, colon, semicolon, pipe or bracket that leaves at least three words, else at a
+    word boundary; a dangling joining word is dropped. A semicolon never survives: it
+    separates runner-ups."""
     t = clean_text(title)
     for m in _NAME_CUTS.finditer(t):
         if len(t[:m.start()].split()) >= 3:
             t = t[:m.start()]
             break
-    if len(t) > NAME_SHORT_MAX:
-        t = t[:NAME_SHORT_MAX + 1].rsplit(" ", 1)[0]
+    if len(t) > limit:
+        t = t[:limit + 1].rsplit(" ", 1)[0]
     words = t.replace(";", " ").split()
     while words and words[-1].lower() in _NAME_TAIL:
         words.pop()
     return " ".join(words).rstrip(",:-")
+
+
+_GENERIC_BRANDS = frozenset({"generic", "unbranded", "unknown", "na", "n/a", "none", "other"})
+
+
+def _brand_of(node: dict) -> str | None:
+    """The brand: the body's `brand`, else the `Brand Name` or `Brand` spec row."""
+    specs = node.get("technicalSpecifications")
+    rows = {r.get("name"): r.get("value") for r in specs if isinstance(r, dict)} \
+        if isinstance(specs, list) else {}
+    for cand in (node.get("brand"), rows.get("Brand Name"), rows.get("Brand")):
+        brand = clean_text(cand) if isinstance(cand, str) else ""
+        if brand and len(brand) <= 40 and brand.lower() not in _GENERIC_BRANDS:
+            return brand
+    return None
+
+
+def product_name(title: str, brand: str | None, limit: int) -> str:
+    """Brand plus product form: the title cut by short_name, with the brand put in
+    front when the cut title does not already carry it."""
+    name = short_name(title, limit)
+    if name and brand and brand.lower() not in name.lower():
+        name = f"{brand} {name}"
+    return name
+
+
+def _fit_text(node: dict, title: str) -> str:
+    """What a topic's key terms are looked for in: the title, the highlights, the
+    feature bullets and the category names, lower case."""
+    bullets = node.get("featureBullets")
+    cats = node.get("categories")
+    parts = [title, node.get("itemHighlights")]
+    parts += [b for b in bullets] if isinstance(bullets, list) else []
+    parts += [c.get("name") for c in cats if isinstance(c, dict)] if isinstance(cats, list) else []
+    return " ".join(p for p in parts if isinstance(p, str)).lower()
+
+
+_FIT_STOP = frozenset({"for", "with", "and", "the", "of", "in", "on", "a", "an", "to", "best",
+                       "by", "from", "or", "at", "as", "your", "you", "it", "is"})
+
+
+def _stem(word: str) -> str:
+    if len(word) > 4 and word.endswith(("ches", "shes", "xes", "sses", "zes")):
+        return word[:-2]
+    if len(word) > 3 and word.endswith("s") and not word.endswith("ss"):
+        return word[:-1]
+    return word
+
+
+def fit_problem(query: str, card: dict) -> str | None:
+    """None when every key term of the topic's search query (its words but the joining
+    ones, plurals folded) appears in the product's title, highlights, feature bullets or
+    categories; else which ones do not. A pick for 'breakaway cat collar' has to say
+    breakaway somewhere."""
+    words = re.findall(r"[a-z0-9]+", (query or "").lower())
+    need = list(dict.fromkeys(_stem(w) for w in words if w not in _FIT_STOP and len(w) > 1))
+    have = {_stem(w) for w in re.findall(r"[a-z0-9]+", card.get("fit_text", ""))}
+    missing = [t for t in need if t not in have]
+    return f"does not mention {', '.join(missing)}" if missing else None
 
 
 def _node(body, key: str):
@@ -234,6 +298,10 @@ def parse_product(body, asin: str) -> dict | None:
     title = clean_text(title) if isinstance(title, str) else title
     if not (isinstance(title, str) and title.strip()):
         raise CanopyShapeError("title is missing")
+    brand = _brand_of(node)
+    name = product_name(title, brand, NAME_MAX)
+    if not name:
+        raise CanopyShapeError("title is empty after cleaning")
     if not (isinstance(image, str) and image.strip()):
         raise CanopyShapeError("mainImageUrl is missing")
     in_stock = node.get("isInStock")
@@ -254,9 +322,12 @@ def parse_product(body, asin: str) -> dict | None:
     if total is not None:
         if isinstance(total, bool) or not isinstance(total, int) or total < 0:
             raise CanopyShapeError("ratingsTotal is not a whole number")
-    return {"asin": asin, "name": title.strip(), "image": image.strip(),
+    return {"asin": asin, "name": name, "image": image.strip(),
             "price": f"{cents:.2f}", "stars": stars,
-            "ratings_total": total, "in_stock": in_stock, "upc": _upc(node)}
+            "ratings_total": total, "in_stock": in_stock, "upc": _upc(node),
+            "brand": brand, "title": title,
+            "runner_name": product_name(title, brand, NAME_SHORT_MAX),
+            "fit_text": _fit_text(node, title)}
 
 
 def _upc(node: dict) -> str | None:
@@ -388,35 +459,33 @@ def screen(card: dict, strict: bool = True) -> str | None:
     return None
 
 
-def _runners_up(top_title: str, titles: list) -> str:
-    """Up to two other search titles, shortened (short_name), one per brand, none from
-    the pick's brand. Whole titles run to 180 characters, and two of them are over the
-    200 the text rule allows."""
-    return "; ".join(pick_runners_up(top_title, titles, shorten=short_name))
-
-
 def find_product(client: CanopyClient, query: str, exclude=frozenset()) -> dict | None:
-    """Search `query`, then look up up to MAX_CANDIDATES results in order and return
-    the first card that passes screen(), with `runners_up` from the other titles.
-    ASINs in `exclude` are skipped without a call. None when nothing passes."""
-    results = client.search(query)
-    tried = 0
-    for r in results:
+    """Search `query`, then look up results in order (at most MAX_LOOKUPS calls). The
+    first card that passes screen() and fit_problem() is the pick. The next such cards
+    from other brands, up to RUNNER_UPS, are its `runners_up`, named brand plus product
+    form from their own bodies. ASINs in `exclude` are skipped without a call. None when
+    nothing passes."""
+    pick, runners, brands, lookups = None, [], set(), 0
+    for r in client.search(query):
         if r["asin"] in exclude:
             continue
-        if tried == MAX_CANDIDATES:
+        if lookups == MAX_LOOKUPS or (pick and len(runners) == RUNNER_UPS):
             break
-        tried += 1
+        lookups += 1
         card = client.product(r["asin"])
         if card is None:
             continue
-        why = screen(card)
+        why = screen(card) or fit_problem(query, card)
         if why:
             client.skipped.append(f"{r['asin']}: {why}")
             continue
-        others = [x["title"] for x in results if x["asin"] != r["asin"]]
-        return {**card, "runners_up": _runners_up(r["title"], others)}
-    return None
+        brand = (card["brand"] or card["name"].split()[0]).lower()
+        if pick is None:
+            pick, brands = card, {brand}
+        elif brand not in brands:
+            brands.add(brand)
+            runners.append(card["runner_name"])
+    return {**pick, "runners_up": "; ".join(runners)} if pick else None
 
 
 def lookup(client: CanopyClient, query: str, asin=None, exclude=frozenset()) -> dict | None:

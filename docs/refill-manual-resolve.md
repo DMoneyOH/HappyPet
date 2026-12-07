@@ -86,6 +86,25 @@ Environment variables:
   `~/happypet-refill/work/canopy-usage.json`. Written before each call; a call that would pass
   the quota is refused. Canopy shows no usage figure, so this local count is the only one.
 
+What a Canopy product looks like in `products.json`:
+
+- `name` is brand plus product form, cut at a clause boundary and never mid-word, at most
+  about 100 characters: `Bemix Pets Reflective Cat Collar with Bell`, not the 140-character
+  listing title. The brand comes from the product body (`brand`, else the `Brand Name` or
+  `Brand` spec row) and is put in front when the cut title does not already carry it.
+- A search candidate is used only if it is in stock, rated at least 4.0 with at least 100
+  ratings, and says every key term of the topic's search query somewhere in its title,
+  highlights, feature bullets or categories. A pick for "breakaway cat collar with bell"
+  has to say breakaway.
+- `runners_up` are the next two candidates from other brands that pass the same screens,
+  named the same way. Each costs one product call, so a searched topic costs 1 search plus
+  up to 5 lookups (usually 4). A plan product that names an ASIN costs 1 call.
+- No barcode, no Chewy link. HappyPet matches Chewy by GTIN only, and only one of the
+  four real product bodies checked on 2026-12-07 had a UPC or GTIN row (the other three
+  did not). `upc` is filled when a body
+  has one and left out when it does not, so Canopy-sourced products will often get no Chewy
+  link. Nothing here works around that.
+
 Failure: a rejected key (401/403), a quota or rate limit (402/429), any other error
 status except 404, a dropped connection, a spent quota or an unreadable ledger stops the
 run with exit 2 and the line `CANOPY ABORT (...)`. Nothing is written to `products.json`.

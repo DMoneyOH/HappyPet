@@ -14337,24 +14337,26 @@ class TestRefillCli(unittest.TestCase):
         http, ledger = self.canopy_http(
             self.search_hits(("B0AAAAAAA1", "Acme Widget for Dogs"),
                              ("B0AAAAAAA2", "Zeta Widget Set")),
-            canopy_product_body(title="Acme Widget for Dogs, Medium"))
+            canopy_product_body(title="Acme Widget for Dogs, Medium"),
+            canopy_product_body(title="Zeta Widget Set for Dogs, Blue", brand="Zeta"))
         rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
         self.assertEqual(rc, 0, out)
         self.assertIn("filled 1, dropped 0", out)
-        self.assertIn("canopy calls this run: 2", out)
+        self.assertIn("canopy calls this run: 3", out)
         self.assertEqual([r.full_url for r in http.requests], [
             "https://rest.canopyapi.co/api/amazon/search?searchTerm=widget+for+dogs&domain=US",
-            "https://rest.canopyapi.co/api/amazon/product?asin=B0AAAAAAA1&domain=US"])
+            "https://rest.canopyapi.co/api/amazon/product?asin=B0AAAAAAA1&domain=US",
+            "https://rest.canopyapi.co/api/amazon/product?asin=B0AAAAAAA2&domain=US"])
         e = json.loads(self.head.read_text(encoding="utf-8"))[2]
         self.assertEqual((e["asin"], e["name"], e["price"], e["stars"], e["image"]),
-                         ("B0AAAAAAA1", "Acme Widget for Dogs, Medium", "24.99", 4.6,
+                         ("B0AAAAAAA1", "Acme Widget for Dogs", "24.99", 4.6,
                           CANOPY_GOOD_IMAGE))
         self.assertEqual(e["affiliate_url"],
                          "https://www.amazon.com/dp/B0AAAAAAA1?tag=happypetdc-20")
-        self.assertEqual(e["runners_up"], "Zeta Widget Set")
+        self.assertEqual(e["runners_up"], "Zeta Widget Set for Dogs")
         self.assertRegex(e["pulled_on"], r"^\d{4}-\d{2}-\d{2}$")
         self.assertIsNone(e["chewy_url"])
-        self.assertEqual(json.loads(ledger.read_text())["count"], 2)
+        self.assertEqual(json.loads(ledger.read_text())["count"], 3)
         rc, out = self.run_cli("check", "--base", str(self.base))
         self.assertEqual(rc, 0, out)
 
@@ -14363,7 +14365,7 @@ class TestRefillCli(unittest.TestCase):
             "asin": "B0ABCD1234", "name": "WRONG NAME FROM THE PLAN", "price": "1.00",
             "stars": 1, "image": "https://evil.example/x.jpg",
             "upc": "012345678905", "runners_up": "Other Brand Widget"}))
-        http, _ = self.canopy_http(canopy_product_body(title="Real Canopy Name"))
+        http, _ = self.canopy_http(canopy_product_body(title="Real Canopy Name", brand=None))
         rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
         self.assertEqual(rc, 0, out)
         self.assertEqual(len(http.requests), 1)
@@ -14408,7 +14410,7 @@ class TestRefillCli(unittest.TestCase):
             self.search_hits(("B0QUEUED00", "Queued Widget"), ("B0AAAAAAA1", "Acme Widget")),
             canopy_product_body(),
             self.search_hits(("B0AAAAAAA1", "Acme Widget"), ("B0AAAAAAA2", "Zeta Widget")),
-            canopy_product_body(title="Zeta Widget Medium"))
+            canopy_product_body(title="Zeta Other Widget Medium", brand="Zeta"))
         rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
         self.assertEqual(rc, 0, out)
         final = json.loads(self.head.read_text(encoding="utf-8"))
@@ -14423,11 +14425,14 @@ class TestRefillCli(unittest.TestCase):
             self.search_hits(("B0AAAAAAA1", "Acme Widget for Dogs"),
                              ("B0AAAAAAA2", LONG_TITLE_XIUGOAL), ("B0AAAAAAA3", LONG_TITLE_NBONE),
                              ("B0AAAAAAA4", INCH_TITLE)),
-            canopy_product_body(title=LONG_TITLE_BEIKER))
+            canopy_product_body(title=LONG_TITLE_BEIKER, brand="Beiker"),
+            canopy_product_body(title=LONG_TITLE_XIUGOAL, brand="XIUGOAL"),
+            canopy_product_body(title=LONG_TITLE_NBONE, brand="N-Bone"))
         rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
         self.assertEqual(rc, 0, out)
         self.assertIn("filled 1, dropped 0", out)
         e = json.loads(self.head.read_text(encoding="utf-8"))[2]
+        self.assertEqual(e["name"], "Beiker Dog Teething Chew Toys")
         self.assertEqual(e["runners_up"],
                          "XIUGOAL Pink Puppy Toys for Boredom; N-Bone Puppy Teething Sticks")
         rc, out = self.run_cli("check", "--base", str(self.base))
@@ -17845,9 +17850,12 @@ CANOPY_GOOD_IMAGE = "https://m.media-amazon.com/images/I/71abcXYZ._AC_SL1500_.jp
 
 
 def canopy_product_body(**over):
-    node = {"title": "Acme Widget for Dogs, Medium", "isInStock": True,
+    node = {"title": "Acme Widget for Dogs, Medium", "brand": "Acme", "isInStock": True,
             "price": {"symbol": "$", "value": 24.99, "currency": "USD", "display": "$24.99"},
-            "mainImageUrl": CANOPY_GOOD_IMAGE, "rating": 4.6, "ratingsTotal": 1234}
+            "mainImageUrl": CANOPY_GOOD_IMAGE, "rating": 4.6, "ratingsTotal": 1234,
+            "featureBullets": ["Sturdy widget for every dog"],
+            "categories": [{"id": "1", "name": "Pet Supplies", "url": "u"},
+                           {"id": "2", "name": "Dogs", "url": "u"}]}
     node.update(over)
     return {"amazonProduct": node}
 
@@ -17907,10 +17915,13 @@ class TestCanopyParsers(unittest.TestCase):
     def test_product_maps_to_the_card_shape(self):
         import canopy_source as cs
         self.assertEqual(cs.parse_product(canopy_product_body(), self.ASIN), {
-            "asin": "B0ABCD1234", "name": "Acme Widget for Dogs, Medium",
+            "asin": "B0ABCD1234", "name": "Acme Widget for Dogs",
             "image": CANOPY_GOOD_IMAGE, "price": "24.99", "stars": 4.6,
-            "ratings_total": 1234, "in_stock": True, "upc": None})
-
+            "ratings_total": 1234, "in_stock": True, "upc": None,
+            "brand": "Acme", "title": "Acme Widget for Dogs, Medium",
+            "runner_name": "Acme Widget for Dogs",
+            "fit_text": "acme widget for dogs, medium sturdy widget for every dog "
+                        "pet supplies dogs"})
     def test_a_data_wrapper_is_accepted_too(self):
         import canopy_source as cs
         wrapped = {"data": canopy_product_body()}
@@ -18304,30 +18315,140 @@ class TestCanopyNames(unittest.TestCase):
     def test_the_product_name_is_cleaned_not_dropped(self):
         import canopy_source as cs
         import automerge_gate
-        card = cs.parse_product(canopy_product_body(title=INCH_TITLE), "B0ABCD1234")
-        self.assertEqual(card["name"], "Pupstages Dogwood Stick Dog Chew Toy, Made in USA, Small, 5.4")
+        card = cs.parse_product(canopy_product_body(title=INCH_TITLE, brand="Pupstages"),
+                                "B0ABCD1234")
+        self.assertEqual(card["name"], "Pupstages Dogwood Stick Dog Chew Toy")
         self.assertIsNone(automerge_gate.text_problem("name", card["name"], 200))
         with self.assertRaises(cs.CanopyShapeError):
             cs.parse_product(canopy_product_body(title='"`<>'), "B0ABCD1234")
 
-    def test_runners_up_for_long_real_titles_fit_the_gates_text_rule(self):
+    def test_names_are_brand_plus_product_form_for_the_real_listing_titles(self):
+        # The 12-07 live run: whole Amazon titles ran to 140 characters of listing clutter
+        # and one carried full-width brackets. Brands are the real ones from those bodies.
+        import canopy_source as cs
+        for title, brand, expected in (
+                ("Reflective Cat Collar with Bell, Set of 6, Solid & Safe Collars for Cats, Nylon, "
+                 "Mixed Colors, Pet Collar, Breakaway Cat Collar 6-Pack",
+                 "Bemix Pets", "Bemix Pets Reflective Cat Collar with Bell"),
+                ("Heated Cat Water Bowl Outdoor, Dog Thermal-Bowl Outside, 2.2L, Olive Green "
+                 "Olive Green(2.2L)", "NAMSAN", "NAMSAN Heated Cat Water Bowl Outdoor"),
+                ("6 Pack Puppy Teething Chew Toys, Soft Dental Dog Toys for Small Dogs Pink "
+                 "Small（6Pack）", "CGBD", "CGBD 6 Pack Puppy Teething Chew Toys"),
+                ("KONG Puppy, Natural Rubber Teething Chew Toy, for Small Puppies, Pink",
+                 "KONG", "KONG Puppy, Natural Rubber Teething Chew Toy"),
+                ("Acme Widget Large Dog Bed (Grey)", None, "Acme Widget Large Dog Bed"),
+                ("Acme Widget Large Dog Bed(Grey)", None, "Acme Widget Large Dog Bed"),
+                ("Acme Widget Large Dog Bed（Grey）", None, "Acme Widget Large Dog Bed"),
+                ("Ａcme Widget Large Dog Bed", None, "Acme Widget Large Dog Bed")):
+            with self.subTest(title=title):
+                body = canopy_product_body(title=title, brand=brand)
+                card = cs.parse_product(body, "B0ABCD1234")
+                self.assertEqual(card["name"], expected)
+                self.assertNotIn("（", card["name"])
+
+    def test_a_name_is_never_cut_mid_word_and_stays_under_the_limit(self):
+        import canopy_source as cs
+        title = " ".join(["Extraordinarily"] * 12)         # 12 long words, no clause break
+        name = cs.product_name(title, None, cs.NAME_MAX)
+        self.assertLessEqual(len(name), cs.NAME_MAX)
+        self.assertEqual(set(name.split()), {"Extraordinarily"})
+        self.assertEqual(cs.product_name(title, "Brand", 30),
+                         "Brand Extraordinarily")
+
+    def test_the_brand_comes_from_the_body_in_order_of_trust(self):
+        import canopy_source as cs
+        rows = lambda *pairs: [{"name": n, "value": v} for n, v in pairs]
+        def brand(**over):
+            return cs.parse_product(canopy_product_body(**over), "B0ABCD1234")["brand"]
+        self.assertEqual(brand(brand="Top"), "Top")
+        self.assertEqual(brand(brand=None, technicalSpecifications=rows(
+            ("Brand", "Row"), ("Brand Name", "RowName"))), "RowName")
+        self.assertEqual(brand(brand=None, technicalSpecifications=rows(("Brand", "Row"))), "Row")
+        self.assertIsNone(brand(brand=None))
+        for generic in ("Generic", "unbranded", "N/A", "", "   ", 7, "x" * 41):
+            with self.subTest(generic=generic):
+                self.assertIsNone(brand(brand=generic))
+        self.assertEqual(brand(brand='Pup "Pro"'), "Pup Pro")
+    def test_runner_up_names_come_from_the_bodies_brand_and_fit_the_text_rule(self):
         import canopy_source as cs
         import automerge_gate
-        out = cs._runners_up("Acme Widget", [LONG_TITLE_XIUGOAL, LONG_TITLE_NBONE,
-                                             LONG_TITLE_BEIKER])
-        self.assertEqual(out, "XIUGOAL Pink Puppy Toys for Boredom; N-Bone Puppy Teething Sticks")
+        names = [cs.parse_product(canopy_product_body(title=t, brand=b), "B0ABCD1234")["runner_name"]
+                 for t, b in ((LONG_TITLE_XIUGOAL, "XIUGOAL"), (LONG_TITLE_NBONE, "N-Bone"),
+                              (LONG_TITLE_BEIKER, "Beiker"))]
+        self.assertEqual(names, ["XIUGOAL Pink Puppy Toys for Boredom",
+                                 "N-Bone Puppy Teething Sticks",
+                                 "Beiker Dog Teething Chew Toys"])
+        out = "; ".join(names[:2])
         self.assertIsNone(automerge_gate.text_problem("runners_up", out, 200))
-        # the old behaviour, for the record: two whole titles are over the limit
-        self.assertGreater(len("; ".join([LONG_TITLE_XIUGOAL, LONG_TITLE_NBONE])), 200)
-
-    def test_runners_up_skip_the_picks_brand_and_repeated_brands_and_empty_results(self):
+    def test_a_runner_up_name_is_capped_with_its_brand_in_front(self):
         import canopy_source as cs
-        self.assertEqual(cs._runners_up(
-            "Nylabone Puppy Pacifier Chew Toy",
-            ["Nylabone Puppy Chew Ring, Small", "Benebone Puppy Teething Toy, Chicken",
-             "Benebone Wishbone Dog Chew, Large", "Kong Puppy Binkie, Medium", '"`<>']),
-            "Benebone Puppy Teething Toy; Kong Puppy Binkie")
-        self.assertEqual(cs._runners_up("Acme Widget", []), "")
+        card = cs.parse_product(canopy_product_body(
+            title="Reflective Cat Collar with Bell, Set of 6", brand="Bemix Pets"), "B0ABCD1234")
+        self.assertEqual(card["runner_name"], "Bemix Pets Reflective Cat Collar with Bell")
+        self.assertLessEqual(len(card["runner_name"]), cs.NAME_SHORT_MAX + 41)   # + a brand
+
+
+class TestCanopyFit(unittest.TestCase):
+    """fit_problem: the topic's key terms must show up in the product's own text."""
+
+    def card(self, **over):
+        import canopy_source as cs
+        return cs.parse_product(canopy_product_body(**over), "B0ABCD1234")
+
+    def test_a_collar_that_never_says_breakaway_does_not_fit_a_breakaway_topic(self):
+        import canopy_source as cs
+        card = self.card(
+            title="Reflective Cat Collar with Bell, Set of 6", brand="Bemix Pets",
+            featureBullets=["Six reflective cat collars in different colors",
+                            "Soft nylon, adjustable, with a safety bell"],
+            itemHighlights="", categories=[{"name": "Pet Supplies"}, {"name": "Cats"},
+                                           {"name": "Collars, Harnesses & Leashes"}])
+        self.assertEqual(cs.fit_problem("breakaway cat collar with bell", card),
+                         "does not mention breakaway")
+
+    def test_the_term_in_a_feature_bullet_or_the_highlights_or_the_title_counts(self):
+        import canopy_source as cs
+        base = dict(title="Reflective Cat Collar with Bell", brand="Bemix Pets",
+                    featureBullets=[], itemHighlights="", categories=[{"name": "Cats"},
+                                                                       {"name": "Collars"}])
+        for place, over in (("bullet", {"featureBullets": ["Breakaway Safety Buckle: releases"]}),
+                            ("highlights", {"itemHighlights": "Breakaway buckle, reflective"}),
+                            ("title", {"title": "Reflective Breakaway Cat Collar with Bell"})):
+            with self.subTest(place=place):
+                self.assertIsNone(cs.fit_problem("breakaway cat collar with bell",
+                                                 self.card(**{**base, **over})))
+
+    def test_plurals_stop_words_case_and_hyphens_fold_away(self):
+        import canopy_source as cs
+        card = self.card(title="Heated Cat Water Bowl Outdoor", brand="NAMSAN", featureBullets=[],
+                         categories=[{"name": "Pet Supplies"}, {"name": "Bowls & Dishes"}])
+        for query in ("heated water bowl for outdoor cats", "Heated Water Bowls, Outdoor Cat",
+                      "the best heated cat bowl with water", "pet bowl"):
+            with self.subTest(query=query):
+                self.assertIsNone(cs.fit_problem(query, card))
+        card = self.card(title="Freeze-Dried Chicken Treats", brand="Acme", featureBullets=[],
+                         categories=[])
+        self.assertIsNone(cs.fit_problem("freeze dried treat", card))
+        self.assertEqual(cs.fit_problem("freeze dried salmon treats", card),
+                         "does not mention salmon")
+        glass = self.card(title="Glass Bowl", brand="Acme", featureBullets=[], categories=[])
+        self.assertIsNone(cs.fit_problem("glass bowls", glass))      # 'glass' keeps its s
+        boxes = self.card(title="Litter Box", brand="Acme", featureBullets=[], categories=[])
+        self.assertIsNone(cs.fit_problem("litter boxes", boxes))
+
+    def test_every_missing_term_is_named_and_an_empty_query_never_blocks(self):
+        import canopy_source as cs
+        card = self.card(title="Acme Widget", brand="Acme", featureBullets=[], categories=[])
+        self.assertEqual(cs.fit_problem("blue fluffy widget", card),
+                         "does not mention blue, fluffy")
+        for query in ("", "for the", None):
+            self.assertIsNone(cs.fit_problem(query, card))
+
+    def test_the_brand_store_line_is_not_text_a_term_can_hide_in(self):
+        import canopy_source as cs
+        card = self.card(title="Acme Gadget", brand="Acme", subtitle="Visit the Breakaway Store",
+                         featureBullets=[], categories=[])
+        self.assertEqual(cs.fit_problem("breakaway gadget", card), "does not mention breakaway")
 
 
 class TestCanopyRealOpener(unittest.TestCase):
@@ -18454,19 +18575,51 @@ class TestCanopyFindProduct(unittest.TestCase):
         c = cs.CanopyClient(api_key="k", ledger=ledger, opener=http)
         return cs.find_product(c, query, exclude=set(exclude)), c, http
 
-    def test_takes_the_first_candidate_that_passes_the_screen(self):
+    def test_takes_the_first_candidate_that_passes_the_screen_then_other_brand_runners_up(self):
         found, c, http = self.run_find([
             self.search_results(("B0AAAAAAA1", "Acme Widget"), ("B0AAAAAAA2", "Zeta Widget"),
-                                ("B0AAAAAAA3", "Acme Widget Pro"), ("B0AAAAAAA4", "Yoyo Widget")),
-            canopy_product_body(rating=3.9),                      # too low
-            canopy_product_body(title="Zeta Widget Medium"),      # passes
+                                ("B0AAAAAAA3", "Acme Widget Pro"), ("B0AAAAAAA4", "Yoyo Widget"),
+                                ("B0AAAAAAA5", "Xeno Widget"), ("B0AAAAAAA6", "Wex Widget")),
+            canopy_product_body(rating=3.9),                                 # 1: too low
+            canopy_product_body(title="Zeta Widget Medium", brand="Zeta"),   # 2: the pick
+            canopy_product_body(title="Acme Widget Pro, Large", brand="Acme"),     # 3: runner-up
+            canopy_product_body(title="Yoyo Widget Mini, Blue", brand="Yoyo"),   # 4: runner-up
         ])
         self.assertEqual(found["asin"], "B0AAAAAAA2")
         self.assertEqual(found["name"], "Zeta Widget Medium")
-        self.assertEqual(c.calls, 3)
-        # runners-up: other search titles, a different brand from the pick, at most 2
-        self.assertEqual(found["runners_up"], "Acme Widget; Yoyo Widget")
+        self.assertEqual(c.calls, 1 + 4)         # the search, then four lookups; two runners stop it
+        self.assertEqual(found["runners_up"], "Acme Widget Pro; Yoyo Widget Mini")
+        self.assertEqual(c.skipped, ["B0AAAAAAA1: rating 3.9 is under 4.0"])
 
+    def test_runner_ups_are_other_brands_that_pass_the_same_screens(self):
+        found, c, _ = self.run_find([
+            self.search_results(*[(f"B0AAAAAAA{i}", f"Brand{i} Widget") for i in range(1, 7)]),
+            canopy_product_body(brand="Acme"),                            # pick
+            canopy_product_body(brand="acme", title="Acme Widget Two"),   # same brand: skipped
+            canopy_product_body(brand="Beta", title="Beta Widget", isInStock=False),   # out
+            canopy_product_body(brand="Gamma", title="Gamma Widget One"),  # runner-up 1
+            canopy_product_body(brand="Delta", title="Delta Widget One"),  # runner-up 2 (5th lookup)
+        ])
+        self.assertEqual(found["runners_up"], "Gamma Widget One; Delta Widget One")
+        self.assertEqual(c.calls, 1 + 5)
+
+    def test_a_pick_with_no_other_brand_candidate_has_empty_runners_up(self):
+        found, _, _ = self.run_find([
+            self.search_results(("B0AAAAAAA1", "Acme Widget"), ("B0AAAAAAA2", "Acme Widget Two")),
+            canopy_product_body(), canopy_product_body(title="Acme Widget Two")])
+        self.assertEqual(found["runners_up"], "")
+
+    def test_the_candidate_must_mention_the_topics_key_terms(self):
+        # A pick for 'widget for dogs' that never says widget is skipped, however well it
+        # rates; the next one that does is taken.
+        found, c, _ = self.run_find([
+            self.search_results(("B0AAAAAAA1", "Acme Gadget"), ("B0AAAAAAA2", "Zeta Widget")),
+            canopy_product_body(title="Acme Gadget for Cats", featureBullets=["A gadget"],
+                                categories=[]),
+            canopy_product_body(title="Zeta Widget", brand="Zeta"),
+            ])
+        self.assertEqual(found["asin"], "B0AAAAAAA2")
+        self.assertEqual(c.skipped, ["B0AAAAAAA1: does not mention widget, dog"])
     def test_screens_out_of_stock_few_reviews_and_missing_review_counts(self):
         for over in ({"isInStock": False}, {"ratingsTotal": 99}, {"ratingsTotal": None},
                      {"rating": 3.99}):
@@ -18482,14 +18635,12 @@ class TestCanopyFindProduct(unittest.TestCase):
             canopy_product_body(rating=4.0, ratingsTotal=100)])
         self.assertEqual(found["asin"], "B0AAAAAAA1")
 
-    def test_at_most_three_product_lookups_per_query(self):
+    def test_at_most_five_product_lookups_per_query(self):
         found, c, http = self.run_find([
-            self.search_results(*[(f"B0AAAAAAA{i}", f"Brand{i} Widget") for i in range(1, 7)]),
-            canopy_product_body(rating=3.0), canopy_product_body(rating=3.0),
-            canopy_product_body(rating=3.0)])
+            self.search_results(*[(f"B0AAAAAAA{i}", f"Brand{i} Widget") for i in range(1, 9)]),
+            *[canopy_product_body(rating=3.0)] * 5])
         self.assertIsNone(found)
-        self.assertEqual(c.calls, 1 + 3)
-
+        self.assertEqual(c.calls, 1 + 5)
     def test_excluded_asins_are_skipped_without_a_call(self):
         found, c, _ = self.run_find([
             self.search_results(("B0AAAAAAA1", "Acme Widget"), ("B0AAAAAAA2", "Zeta Widget")),
@@ -18591,6 +18742,10 @@ class TestCanopyRealBodies(unittest.TestCase):
                 self.assertEqual(refill_cli.product_problems(
                     {k: card[k] for k in ("name", "asin", "image", "price", "stars")}), [])
                 self.assertTrue(card["upc"] is None or re.fullmatch(r"[0-9]{12,14}", card["upc"]))
+                self.assertLessEqual(len(card["name"]), cs.NAME_MAX + 41)    # a clause, not a listing
+                self.assertFalse(set(card["name"]) & set("()[]<>`" + chr(34) + chr(92)),
+                                 card["name"])
+                self.assertEqual(card["name"], cs.clean_text(card["name"]))
 
 
 class TestRefillProductsCanopyRung(unittest.TestCase):
