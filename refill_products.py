@@ -29,6 +29,10 @@ Env:
                     exits 0. For the manual-resolve flow (Amazon scrape is
                     blocked): the workflow can then open a PR carrying the
                     placeholders for manual_resolve.py to fill in.
+  AMAZON_SOURCE     "canopy" (default) tries the Canopy API first (canopy_source.py;
+                    needs CANOPY_API_KEY, honours the monthly quota there), then the
+                    ladder below; "browser" is the old ladder alone. A Canopy auth,
+                    quota or quota-ledger failure aborts the run (exit 2), writing nothing.
   GEMINI_API_KEY    topic ideation + product fit-check
   IMPACT_*          optional Chewy enrichment via chewy_lookup
 """
@@ -47,6 +51,7 @@ import urllib.request
 from pathlib import Path
 
 from json_io import read_json, write_products
+import canopy_source
 import categories
 import generate_posts as gp
 
@@ -71,6 +76,7 @@ THRESHOLD = int(os.environ.get("REFILL_THRESHOLD", "1"))
 BATCH     = int(os.environ.get("REFILL_BATCH", "10"))
 FORCE     = os.environ.get("FORCE_REFILL", "") == "1"
 PLACEHOLDERS_ONLY = os.environ.get("REFILL_PLACEHOLDERS_ONLY", "") == "1"
+AMAZON_SOURCE = os.environ.get("AMAZON_SOURCE", "canopy").strip().lower()
 
 # The four Pet [Category] Pinterest boards, as post_pins.TOPICAL_EVENT labels.
 # No DOGS/CATS species label: the species board comes from `species`, and a
@@ -400,7 +406,12 @@ def resolve_product(topic_title: str, query: str) -> dict | None:
     for the first verified card, or None (caller keeps placeholders).
     """
     cards = []
-    if PAAPI_ACCESS_KEY and PAAPI_SECRET_KEY:
+    if AMAZON_SOURCE == "canopy":
+        # A fatal CanopyError (auth, quota, ledger) is not caught: it aborts the run.
+        found = canopy_source.find_product(canopy_client(), query)
+        if found:
+            cards = [found]
+    if not cards and PAAPI_ACCESS_KEY and PAAPI_SECRET_KEY:
         try:
             cards = paapi_search(query)
             time.sleep(1.2)  # PA-API default throttle is 1 request/second
@@ -431,7 +442,18 @@ def resolve_product(topic_title: str, query: str) -> dict | None:
             runners.append(c["name"])
         if len(runners) == 2:
             break
-    return {**top, "runners_up": "; ".join(runners)}
+    return {**top, "runners_up": "; ".join(runners) or top.get("runners_up", "")}
+
+
+_CANOPY = None
+
+
+def canopy_client() -> "canopy_source.CanopyClient":
+    """One client per run, so one usage ledger read and one call count."""
+    global _CANOPY
+    if _CANOPY is None:
+        _CANOPY = canopy_source.CanopyClient()
+    return _CANOPY
 
 
 def chewy_enrich(name: str, upc: str | None = None) -> dict:
@@ -614,6 +636,16 @@ def build_entry(t: dict) -> dict:
 # ----------------------------------------------------------------------- main
 
 def main() -> None:
+    if AMAZON_SOURCE not in ("canopy", "browser"):
+        raise SystemExit(f"AMAZON_SOURCE must be canopy or browser, not {AMAZON_SOURCE!r}")
+    try:
+        _run()
+    except canopy_source.CanopyError as exc:
+        log(f"CANOPY ABORT ({type(exc).__name__}): {exc} -- nothing was written", "ERROR")
+        sys.exit(2)
+
+
+def _run() -> None:
     products = load_products()
     pub = published_slugs()
     count = unpublished_count(products, pub)
@@ -681,6 +713,8 @@ def main() -> None:
     RESULT_PATH.write_text(json.dumps(result, indent=2))
     log(f"DONE -- backfilled {len(backfilled)}, new resolved {len(added_resolved)}, "
         f"new placeholder {len(added_placeholder)}, backfill still held {len(still_held)}")
+    if _CANOPY is not None:
+        log(f"canopy calls this run: {_CANOPY.calls}")
 
     # Honest gate: a refill that ran and resolved nothing at all is a failure --
     # except placeholders-only mode, whose whole point is placeholders (but it

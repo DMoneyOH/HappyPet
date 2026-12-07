@@ -13851,7 +13851,8 @@ class TestRefillCli(unittest.TestCase):
         self.plan.write_text(json.dumps({"abort": None, "topics": [
             self.topic(product=self.product(image=self.W_IMAGE))]}), encoding="utf-8")
         self.assertEqual(self.run_cli("seed", "--plan", str(self.plan))[0], 0)
-        rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
+        rc, out = self.run_cli("resolve", "--amazon-source", "browser", "--plan", str(self.plan),
+                         "--base", str(self.base))
         self.assertEqual(rc, 0, out)
         self.assertIn("filled 1, dropped 0", out)
         final = json.loads(self.head.read_text(encoding="utf-8"))
@@ -13990,8 +13991,9 @@ class TestRefillCli(unittest.TestCase):
         result = self.base.parent / "result.json"
         import refill_products as rp
         with patch.object(rp, "chewy_enrich", side_effect=AssertionError("chewy ran")):
-            rc, _ = self.run_cli("resolve", "--plan", str(self.plan), "--base",
-                                 str(self.base), "--result", str(result))
+            rc, _ = self.run_cli("resolve", "--amazon-source", "browser", "--plan",
+                                 str(self.plan), "--base", str(self.base),
+                                 "--result", str(result))
         self.assertEqual(rc, 0)
         out = json.loads(result.read_text(encoding="utf-8"))
         self.assertEqual(out["filled"], ["best-widget-for-tests"])
@@ -14011,7 +14013,8 @@ class TestRefillCli(unittest.TestCase):
                              encoding="utf-8")
         self.run_cli("seed", "--plan", str(self.plan))
         with patch.object(rp, "AFFILIATE_TAG", "pawpicks04-20"):
-            self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
+            self.run_cli("resolve", "--amazon-source", "browser", "--plan", str(self.plan),
+                         "--base", str(self.base))
         rc, out = self.run_cli("check", "--base", str(self.base))
         self.assertEqual(rc, 1)
         self.assertIn("affiliate_url is not the canonical link", out)
@@ -14028,8 +14031,8 @@ class TestRefillCli(unittest.TestCase):
         self.plan.write_text(json.dumps(
             {"topics": [self.topic(topic="best-held-in-base", product=None)]}), encoding="utf-8")
         self.assertEqual(self.run_cli("seed", "--plan", str(self.plan))[0], 1)
-        self.assertEqual(self.run_cli("resolve", "--plan", str(self.plan),
-                                      "--base", str(self.base))[0], 1)
+        self.assertEqual(self.run_cli("resolve", "--amazon-source", "browser", "--plan",
+                                      str(self.plan), "--base", str(self.base))[0], 1)
         self.assertEqual(json.loads(self.head.read_text(encoding="utf-8")), queue)
 
     def test_an_aborted_plan_seeds_nothing(self):
@@ -14099,7 +14102,8 @@ class TestRefillCli(unittest.TestCase):
         self.assertEqual([t["category"] for t in topics][:2], ["treats", "treats"])
         self.plan.write_text(json.dumps({"abort": None, "topics": topics}), encoding="utf-8")
         self.assertEqual(self.run_cli("seed", "--plan", str(self.plan), "--max", "4")[0], 0)
-        rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
+        rc, out = self.run_cli("resolve", "--amazon-source", "browser", "--plan", str(self.plan),
+                         "--base", str(self.base))
         self.assertEqual(rc, 0, out)
         self.assertIn("filled 4, dropped 0", out)
         rc, out = self.run_cli("check", "--base", str(self.base))
@@ -14289,6 +14293,221 @@ class TestRefillCli(unittest.TestCase):
         self.assertEqual(ctx["batch"], 6)
         self.assertIn("best-published-post", ctx["taken_slugs"])
         self.assertEqual([q["topic"] for q in ctx["queued"]], list(self.QUEUED))
+
+    # ---- resolve --amazon-source canopy|browser -----------------------------------
+
+    CANOPY_KEY = "TESTKEY-not-a-real-key-456"
+
+    def canopy_http(self, *script, quota=100):
+        """Patch refill_cli so resolve builds a CanopyClient over a scripted opener and
+        a throwaway ledger. Returns (http, ledger_path)."""
+        import datetime
+        import canopy_source as cs
+        http = FakeCanopyHTTP(*script)
+        ledger_path = self.base.parent / "canopy-usage.json"
+        ledger = cs.UsageLedger(ledger_path, quota, today=lambda: datetime.date(2026, 12, 7))
+        self.canopy_client = cs.CanopyClient(api_key=self.CANOPY_KEY, ledger=ledger,
+                                             opener=http)
+        patcher = patch.object(self.cli.canopy_source, "CanopyClient",
+                               lambda: self.canopy_client)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return http, ledger_path
+
+    def seed_topics(self, *topics):
+        self.plan.write_text(json.dumps({"abort": None, "topics": list(topics)}),
+                             encoding="utf-8")
+        rc, out = self.run_cli("seed", "--plan", str(self.plan))
+        self.assertEqual(rc, 0, out)
+
+    def search_hits(self, *pairs):
+        return canopy_search_body([{"asin": a, "title": t} for a, t in pairs])
+
+    def test_canopy_is_the_default_amazon_source_and_browser_the_alternative(self):
+        parser = self.cli.build_parser()
+        base = ["resolve", "--plan", "p.json", "--base", "b.json"]
+        self.assertEqual(parser.parse_args(base).amazon_source, "canopy")
+        self.assertEqual(parser.parse_args(base + ["--amazon-source", "browser"]).amazon_source,
+                         "browser")
+        with self.assertRaises(SystemExit):
+            parser.parse_args(base + ["--amazon-source", "scrape"])
+
+    def test_canopy_resolve_searches_then_looks_up_and_fills_the_placeholder(self):
+        self.seed_topics(self.topic())
+        http, ledger = self.canopy_http(
+            self.search_hits(("B0AAAAAAA1", "Acme Widget for Dogs"),
+                             ("B0AAAAAAA2", "Zeta Widget Set")),
+            canopy_product_body(title="Acme Widget for Dogs, Medium"))
+        rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
+        self.assertEqual(rc, 0, out)
+        self.assertIn("filled 1, dropped 0", out)
+        self.assertIn("canopy calls this run: 2", out)
+        self.assertEqual([r.full_url for r in http.requests], [
+            "https://rest.canopyapi.co/api/amazon/search?searchTerm=widget+for+dogs&domain=US",
+            "https://rest.canopyapi.co/api/amazon/product?asin=B0AAAAAAA1&domain=US"])
+        e = json.loads(self.head.read_text(encoding="utf-8"))[2]
+        self.assertEqual((e["asin"], e["name"], e["price"], e["stars"], e["image"]),
+                         ("B0AAAAAAA1", "Acme Widget for Dogs, Medium", "24.99", 4.6,
+                          CANOPY_GOOD_IMAGE))
+        self.assertEqual(e["affiliate_url"],
+                         "https://www.amazon.com/dp/B0AAAAAAA1?tag=happypetdc-20")
+        self.assertEqual(e["runners_up"], "Zeta Widget Set")
+        self.assertRegex(e["pulled_on"], r"^\d{4}-\d{2}-\d{2}$")
+        self.assertIsNone(e["chewy_url"])
+        self.assertEqual(json.loads(ledger.read_text())["count"], 2)
+        rc, out = self.run_cli("check", "--base", str(self.base))
+        self.assertEqual(rc, 0, out)
+
+    def test_canopy_resolve_with_an_asin_in_the_plan_skips_the_search(self):
+        self.seed_topics(self.topic(product={
+            "asin": "B0ABCD1234", "name": "WRONG NAME FROM THE PLAN", "price": "1.00",
+            "stars": 1, "image": "https://evil.example/x.jpg",
+            "upc": "012345678905", "runners_up": "Other Brand Widget"}))
+        http, _ = self.canopy_http(canopy_product_body(title="Real Canopy Name"))
+        rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(len(http.requests), 1)
+        self.assertIn("/product?asin=B0ABCD1234", http.requests[0].full_url)
+        e = json.loads(self.head.read_text(encoding="utf-8"))[2]
+        self.assertEqual((e["name"], e["price"], e["image"], e["upc"], e["runners_up"]),
+                         ("Real Canopy Name", "24.99", CANOPY_GOOD_IMAGE,
+                          "012345678905", "Other Brand Widget"))
+
+    def test_an_asin_you_chose_is_not_held_to_the_review_screen(self):
+        self.seed_topics(self.topic(product={"asin": "B0ABCD1234"}))
+        self.canopy_http(canopy_product_body(rating=3.2, ratingsTotal=5))
+        rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
+        self.assertEqual(rc, 0, out)
+        self.assertIn("filled 1, dropped 0", out)
+
+    def test_an_asin_you_chose_is_still_held_when_out_of_stock(self):
+        self.seed_topics(self.topic(product={"asin": "B0ABCD1234"}))
+        self.canopy_http(canopy_product_body(isInStock=False))
+        rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
+        self.assertEqual(rc, 1, out)
+        self.assertIn("filled 0, dropped 1", out)
+        self.assertIn("B0ABCD1234: out of stock", out)
+
+    def test_a_candidate_that_fails_the_screen_drops_the_topic_with_a_reason(self):
+        self.seed_topics(self.topic())
+        self.canopy_http(self.search_hits(("B0AAAAAAA1", "Acme Widget")),
+                         canopy_product_body(rating=3.5))
+        result = self.base.parent / "result.json"
+        rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base),
+                               "--result", str(result))
+        self.assertEqual(rc, 1)
+        self.assertIn("filled 0, dropped 1", out)
+        self.assertIn("B0AAAAAAA1: rating 3.5 is under 4.0", out)
+        self.assertEqual(len(json.loads(self.head.read_text(encoding="utf-8"))), 2)
+
+    def test_canopy_never_picks_an_asin_already_queued_or_chosen_this_run(self):
+        self.seed_topics(self.topic(),
+                         self.topic(topic="best-other-widget", keyword="other widget for pets",
+                                    amazon_search_query="other widget"))
+        http, _ = self.canopy_http(
+            self.search_hits(("B0QUEUED00", "Queued Widget"), ("B0AAAAAAA1", "Acme Widget")),
+            canopy_product_body(),
+            self.search_hits(("B0AAAAAAA1", "Acme Widget"), ("B0AAAAAAA2", "Zeta Widget")),
+            canopy_product_body(title="Zeta Widget Medium"))
+        rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
+        self.assertEqual(rc, 0, out)
+        final = json.loads(self.head.read_text(encoding="utf-8"))
+        self.assertEqual([e["asin"] for e in final[2:]], ["B0AAAAAAA1", "B0AAAAAAA2"])
+        self.assertEqual(len(http.requests), 4)       # the queued ASIN cost no lookup
+
+    def test_a_w_path_image_from_canopy_is_stored_plain(self):
+        self.seed_topics(self.topic(product={"asin": "B0ABCD1234"}))
+        self.canopy_http(canopy_product_body(mainImageUrl=self.W_IMAGE))
+        rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(json.loads(self.head.read_text(encoding="utf-8"))[2]["image"],
+                         "https://m.media-amazon.com/images/I/71abcXYZ._AC_SX425_.jpg")
+
+    def test_a_canopy_image_outside_the_amazon_cdn_never_reaches_products_json(self):
+        self.seed_topics(self.topic(product={"asin": "B0ABCD1234"}))
+        self.canopy_http(canopy_product_body(mainImageUrl="https://evil.example/x.jpg"))
+        before = self.head.read_text(encoding="utf-8")
+        rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
+        self.assertEqual(rc, 1)
+        self.assertIn("dropped 1", out)
+        self.assertNotIn("evil.example", self.head.read_text(encoding="utf-8"))
+
+    def test_a_quota_hit_mid_run_aborts_and_writes_nothing(self):
+        self.seed_topics(self.topic(),
+                         self.topic(topic="best-other-widget", keyword="other widget for pets",
+                                    amazon_search_query="other widget"))
+        self.canopy_http(self.search_hits(("B0AAAAAAA1", "Acme Widget")),
+                         canopy_product_body(), 429)     # topic 1 fills, topic 2's search 429s
+        before = self.head.read_bytes()
+        rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
+        self.assertEqual(rc, 2)
+        self.assertIn("CANOPY ABORT", out)
+        self.assertIn("CanopyQuotaError", out)
+        self.assertIn("HTTP 429", out)
+        self.assertIn("nothing was written", out)
+        self.assertEqual(self.head.read_bytes(), before)
+        self.assertNotIn(self.CANOPY_KEY, out)
+
+    def test_a_rejected_key_aborts_with_a_clear_line(self):
+        self.seed_topics(self.topic())
+        self.canopy_http(401)
+        before = self.head.read_bytes()
+        rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
+        self.assertEqual(rc, 2)
+        self.assertIn("CANOPY ABORT (CanopyAuthError): Canopy refused the key (HTTP 401)", out)
+        self.assertEqual(self.head.read_bytes(), before)
+
+    def test_the_monthly_quota_aborts_before_the_call_that_would_exceed_it(self):
+        self.seed_topics(self.topic())
+        http, ledger = self.canopy_http(self.search_hits(("B0AAAAAAA1", "Acme Widget")),
+                                        canopy_product_body(), quota=1)
+        before = self.head.read_bytes()
+        rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
+        self.assertEqual(rc, 2)
+        self.assertIn("CanopyBudgetError", out)
+        self.assertIn("monthly quota reached: 1 of 1", out)
+        self.assertEqual(len(http.requests), 1)          # the search went; the lookup did not
+        self.assertEqual(self.head.read_bytes(), before)
+
+    def test_a_missing_key_aborts_naming_the_variable(self):
+        self.seed_topics(self.topic())
+        before = self.head.read_bytes()
+        with patch.dict(os.environ):
+            os.environ.pop("CANOPY_API_KEY", None)
+            rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
+        self.assertEqual(rc, 2)
+        self.assertIn("CANOPY_API_KEY is not set", out)
+        self.assertEqual(self.head.read_bytes(), before)
+
+    def test_browser_source_never_builds_a_canopy_client(self):
+        self.plan.write_text(json.dumps({"topics": [self.topic(product=self.product())]}),
+                             encoding="utf-8")
+        self.run_cli("seed", "--plan", str(self.plan))
+        with patch.object(self.cli.canopy_source, "CanopyClient",
+                          side_effect=AssertionError("canopy was used in browser mode")), \
+             patch.dict(os.environ, {"CANOPY_API_KEY": self.CANOPY_KEY}):
+            rc, out = self.run_cli("resolve", "--amazon-source", "browser",
+                                   "--plan", str(self.plan), "--base", str(self.base))
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("canopy", out.lower())
+        e = json.loads(self.head.read_text(encoding="utf-8"))[2]
+        self.assertEqual((e["asin"], e["price"]), ("B0ABCD1234", "19.99"))   # the plan's own
+
+    def test_canopy_resolve_never_touches_a_queued_entry(self):
+        import refill_products as rp
+        held = rp.build_entry({k: v for k, v in self.topic(topic="best-held-in-base").items()
+                               if k != "product"})
+        queue = json.loads(self.base.read_text(encoding="utf-8")) + [held]
+        for p in (self.base, self.head):
+            p.write_text(json.dumps(queue), encoding="utf-8")
+        self.plan.write_text(json.dumps(
+            {"topics": [self.topic(topic="best-held-in-base", product=None)]}), encoding="utf-8")
+        http, _ = self.canopy_http()
+        self.assertEqual(self.run_cli("resolve", "--plan", str(self.plan),
+                                      "--base", str(self.base))[0], 1)
+        self.assertEqual(http.requests, [])
+        self.assertEqual(json.loads(self.head.read_text(encoding="utf-8")), queue)
+
 
 
 def io_capture(fn):
@@ -17553,6 +17772,609 @@ class TestIndexNow(unittest.TestCase):
                      '        run: python3 indexnow.py changed "$BEFORE" "$GITHUB_SHA"\n'):
             with self.subTest(line=line):
                 self.assertIn(line, job)
+
+
+
+# ---------------------------------------------------------------------------
+# Canopy API as the Amazon data source (replaces the browser read; browser stays
+# behind --amazon-source). Fixtures below are DOC-DERIVED, not recorded: no live call
+# has been made yet, so the response bodies are the documented shapes
+# (docs.canopyapi.co: REST /api/amazon/product and /api/amazon/search). When real
+# bodies are captured into _test_fixtures/canopy/, TestCanopyRealBodies runs them.
+# ---------------------------------------------------------------------------
+
+CANOPY_GOOD_IMAGE = "https://m.media-amazon.com/images/I/71abcXYZ._AC_SL1500_.jpg"
+
+
+def canopy_product_body(**over):
+    node = {"title": "Acme Widget for Dogs, Medium", "isInStock": True,
+            "price": {"symbol": "$", "value": 24.99, "currency": "USD", "display": "$24.99"},
+            "mainImageUrl": CANOPY_GOOD_IMAGE, "rating": 4.6, "ratingsTotal": 1234}
+    node.update(over)
+    return {"amazonProduct": node}
+
+
+def canopy_search_body(results):
+    return {"amazonProductSearchResults": {"productResults": {
+        "results": results, "pageInfo": {"hasNextPage": False}}}}
+
+
+class FakeCanopyHTTP:
+    """Stands in for the opener: records every Request, answers from a script of
+    JSON bodies or HTTP status ints, in order."""
+
+    def __init__(self, *script):
+        self.script = list(script)
+        self.requests = []
+
+    def __call__(self, req, timeout=None):
+        import io
+        import urllib.error
+        self.requests.append(req)
+        step = self.script.pop(0)
+        if isinstance(step, int):
+            raise urllib.error.HTTPError(req.full_url, step, "scripted", {}, io.BytesIO(b"{}"))
+        if isinstance(step, Exception):
+            raise step
+        raw = step if isinstance(step, bytes) else json.dumps(step).encode()
+
+        class _Resp:
+            def read(_self, n=-1):
+                return raw
+            def __enter__(_self):
+                return _self
+            def __exit__(_self, *a):
+                return False
+        return _Resp()
+
+
+class TestCanopyParsers(unittest.TestCase):
+    ASIN = "B0ABCD1234"
+
+    def test_product_maps_to_the_card_shape(self):
+        import canopy_source as cs
+        self.assertEqual(cs.parse_product(canopy_product_body(), self.ASIN), {
+            "asin": "B0ABCD1234", "name": "Acme Widget for Dogs, Medium",
+            "image": CANOPY_GOOD_IMAGE, "price": "24.99", "stars": 4.6,
+            "ratings_total": 1234, "in_stock": True})
+
+    def test_a_data_wrapper_is_accepted_too(self):
+        import canopy_source as cs
+        wrapped = {"data": canopy_product_body()}
+        self.assertEqual(cs.parse_product(wrapped, self.ASIN)["price"], "24.99")
+
+    def test_price_is_always_a_two_decimal_string(self):
+        import canopy_source as cs
+        for value, expected in ((5, "5.00"), (24.9, "24.90"), (1299.5, "1299.50"),
+                                (0.99, "0.99"), (19.999, "20.00")):
+            with self.subTest(value=value):
+                body = canopy_product_body(price={"value": value})
+                self.assertEqual(cs.parse_product(body, self.ASIN)["price"], expected)
+
+    def test_unusable_prices_are_a_shape_error(self):
+        import canopy_source as cs
+        for price in ({"value": 0}, {"value": -3.5}, {"value": True}, {"value": "24.99"},
+                      {"value": None}, {"display": "$24.99"}, None, "24.99", 24.99):
+            with self.subTest(price=price):
+                with self.assertRaises(cs.CanopyShapeError):
+                    cs.parse_product(canopy_product_body(price=price), self.ASIN)
+
+    def test_missing_or_mistyped_fields_are_a_shape_error(self):
+        import canopy_source as cs
+        bad = [{"title": None}, {"title": ""}, {"title": 7},
+               {"mainImageUrl": None}, {"mainImageUrl": 7},
+               {"rating": None}, {"rating": "4.6"}, {"rating": True}, {"rating": 5.5},
+               {"rating": -1}, {"isInStock": None}, {"isInStock": "true"}, {"isInStock": 1},
+               {"ratingsTotal": "12"}, {"ratingsTotal": -1}, {"ratingsTotal": True}]
+        for over in bad:
+            with self.subTest(over=over):
+                with self.assertRaises(cs.CanopyShapeError):
+                    cs.parse_product(canopy_product_body(**over), self.ASIN)
+
+    def test_a_null_ratings_total_is_allowed_and_kept_as_none(self):
+        import canopy_source as cs
+        card = cs.parse_product(canopy_product_body(ratingsTotal=None), self.ASIN)
+        self.assertIsNone(card["ratings_total"])
+
+    def test_not_a_product_body_is_a_shape_error(self):
+        import canopy_source as cs
+        for body in (None, [], "x", {}, {"data": None}, {"data": {}}, {"amazonProduct": "x"},
+                     {"amazonProduct": []}, {"errors": [{"message": "x"}]}):
+            with self.subTest(body=body):
+                with self.assertRaises(cs.CanopyShapeError):
+                    cs.parse_product(body, self.ASIN)
+
+    def test_a_null_product_is_not_found_not_an_error(self):
+        import canopy_source as cs
+        self.assertIsNone(cs.parse_product({"amazonProduct": None}, self.ASIN))
+        self.assertIsNone(cs.parse_product({"data": {"amazonProduct": None}}, self.ASIN))
+
+    def test_search_keeps_only_real_asins_and_titles_in_order(self):
+        import canopy_source as cs
+        body = canopy_search_body([
+            {"asin": "B0AAAAAAA1", "title": "First Widget Thing", "price": {"display": "$9"}},
+            {"asin": "not-an-asin", "title": "Bad asin"},
+            {"asin": "B0AAAAAAA2", "title": ""},
+            {"asin": "B0AAAAAAA3", "title": "Sponsored Ad - Paid Widget"},
+            {"asin": "B0AAAAAAA4"},
+            "junk", None,
+            {"asin": "B0AAAAAAA5", "title": "Fifth Widget Thing"},
+            {"asin": "B0AAAAAAA1", "title": "First Widget Thing again"}])
+        self.assertEqual(cs.parse_search(body), [
+            {"asin": "B0AAAAAAA1", "title": "First Widget Thing"},
+            {"asin": "B0AAAAAAA5", "title": "Fifth Widget Thing"}])
+
+    def test_search_shape_errors(self):
+        import canopy_source as cs
+        for body in (None, {}, {"amazonProductSearchResults": None},
+                     {"amazonProductSearchResults": {"productResults": {"results": "x"}}},
+                     {"amazonProductSearchResults": {"productResults": {}}}):
+            with self.subTest(body=body):
+                with self.assertRaises(cs.CanopyShapeError):
+                    cs.parse_search(body)
+        self.assertEqual(cs.parse_search(canopy_search_body([])), [])
+
+
+class TestCanopyClient(unittest.TestCase):
+    KEY = "TESTKEY-not-a-real-key-123"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.usage = Path(self.tmp.name) / "canopy-usage.json"
+
+    def ledger(self, quota=100, today=(2026, 12, 7)):
+        import datetime
+        import canopy_source as cs
+        return cs.UsageLedger(self.usage, quota, today=lambda: datetime.date(*today))
+
+    def client(self, *script, quota=100):
+        import canopy_source as cs
+        http = FakeCanopyHTTP(*script)
+        return cs.CanopyClient(api_key=self.KEY, ledger=self.ledger(quota), opener=http), http
+
+    def test_product_request_shape_and_key_placement(self):
+        c, http = self.client(canopy_product_body())
+        card = c.product("B0ABCD1234")
+        self.assertEqual(card["price"], "24.99")
+        (req,) = http.requests
+        self.assertEqual(req.get_method(), "GET")
+        self.assertEqual(req.full_url,
+                         "https://rest.canopyapi.co/api/amazon/product?asin=B0ABCD1234&domain=US")
+        self.assertEqual(req.get_header("Api-key"), self.KEY)
+        self.assertNotIn(self.KEY, req.full_url)
+
+    def test_search_request_shape(self):
+        c, http = self.client(canopy_search_body([]))
+        self.assertEqual(c.search("dog bed & more"), [])
+        self.assertEqual(
+            http.requests[0].full_url,
+            "https://rest.canopyapi.co/api/amazon/search?searchTerm=dog+bed+%26+more&domain=US")
+
+    def test_a_bad_asin_or_empty_term_costs_no_call(self):
+        c, http = self.client()
+        self.assertIsNone(c.product("NEEDS_ASIN"))
+        self.assertIsNone(c.product("b0abcd1234"))
+        self.assertIsNone(c.product(None))
+        self.assertEqual(c.search("   "), [])
+        self.assertEqual(c.calls, 0)
+        self.assertEqual(http.requests, [])
+
+    def test_auth_and_quota_statuses_are_fatal_and_never_leak_the_key(self):
+        import canopy_source as cs
+        for status, exc_type in ((401, cs.CanopyAuthError), (403, cs.CanopyAuthError),
+                                 (402, cs.CanopyQuotaError), (429, cs.CanopyQuotaError)):
+            with self.subTest(status=status):
+                c, _ = self.client(status)
+                with self.assertRaises(exc_type) as ctx:
+                    c.product("B0ABCD1234")
+                self.assertIn(str(status), str(ctx.exception))
+                self.assertNotIn(self.KEY, str(ctx.exception))
+                self.assertNotIn(self.KEY, repr(ctx.exception))
+
+    def test_every_other_failure_is_fatal_too_except_not_found(self):
+        import urllib.error
+        import canopy_source as cs
+        for step in (500, 502, 503, 400, 302, urllib.error.URLError("boom"),
+                     TimeoutError("slow"), b"<html>not json</html>", b"", b"[1, 2"):
+            with self.subTest(step=step):
+                c, _ = self.client(step)
+                with self.assertRaises(cs.CanopyError) as ctx:
+                    c.product("B0ABCD1234")
+                self.assertNotIsInstance(ctx.exception, cs.CanopyShapeError)
+                self.assertNotIn(self.KEY, str(ctx.exception))
+
+    def test_404_is_not_found_not_fatal(self):
+        c, _ = self.client(404)
+        self.assertIsNone(c.product("B0ABCD1234"))
+
+    def test_a_shape_error_surfaces_as_not_fatal_none_for_a_product(self):
+        c, _ = self.client({"unexpected": True})
+        self.assertIsNone(c.product("B0ABCD1234"))
+        self.assertEqual(c.skipped, ["B0ABCD1234: no amazonProduct in the response"])
+
+    def test_the_quota_counts_attempts_and_refuses_before_sending(self):
+        import canopy_source as cs
+        c, http = self.client(canopy_product_body(), 404, canopy_product_body(), quota=2)
+        c.product("B0ABCD1234")
+        c.product("B0ABCD1235")           # a 404 still spends a call
+        with self.assertRaises(cs.CanopyBudgetError) as ctx:
+            c.product("B0ABCD1236")
+        self.assertIn("2 of 2", str(ctx.exception))
+        self.assertIn("monthly quota", str(ctx.exception))
+        self.assertEqual(len(http.requests), 2)
+        self.assertEqual(c.calls, 2)
+
+    def test_a_failed_call_counts_against_the_quota(self):
+        import canopy_source as cs
+        c, http = self.client(429, quota=1)
+        with self.assertRaises(cs.CanopyQuotaError):
+            c.product("B0ABCD1234")
+        with self.assertRaises(cs.CanopyBudgetError):
+            c.product("B0ABCD1234")
+        self.assertEqual(len(http.requests), 1)
+
+    def test_there_is_no_per_run_cap(self):
+        c, http = self.client(*[canopy_product_body()] * 40, quota=100)
+        for _ in range(40):
+            self.assertIsNotNone(c.product("B0ABCD1234"))
+        self.assertEqual(len(http.requests), 40)
+
+    def test_the_ledger_is_written_before_the_call_and_survives_a_crash(self):
+        import canopy_source as cs
+        seen = []
+        c, http = self.client(canopy_product_body())
+        real = http.__call__
+        def spying(req, timeout=None):
+            seen.append(json.loads(self.usage.read_text()))   # what a kill now would leave
+            return real(req, timeout=timeout)
+        c._open = spying
+        c.product("B0ABCD1234")
+        self.assertEqual(seen, [{"month": "2026-12", "count": 1}])
+        self.assertEqual(json.loads(self.usage.read_text()), {"month": "2026-12", "count": 1})
+        self.assertFalse(Path(str(self.usage) + ".tmp").exists())
+
+    def test_the_count_carries_across_runs_and_resets_on_a_new_month(self):
+        import canopy_source as cs
+        self.usage.write_text(json.dumps({"month": "2026-12", "count": 99}))
+        c, _ = self.client(canopy_product_body(), canopy_product_body())
+        c.product("B0ABCD1234")                       # the 100th
+        with self.assertRaises(cs.CanopyBudgetError):
+            c.product("B0ABCD1234")                   # would be the 101st
+        self.assertEqual(json.loads(self.usage.read_text())["count"], 100)
+        # the same file, read in January, is a fresh month
+        led = self.ledger(today=(2027, 1, 2))
+        self.assertEqual(led.used(), 0)
+        self.assertEqual(led.reserve(), 1)
+        self.assertEqual(json.loads(self.usage.read_text()), {"month": "2027-01", "count": 1})
+
+    def test_a_missing_ledger_is_a_fresh_month_and_the_folder_is_created(self):
+        self.usage = Path(self.tmp.name) / "deeper" / "x" / "usage.json"
+        c, _ = self.client(canopy_product_body())
+        c.product("B0ABCD1234")
+        self.assertEqual(json.loads(self.usage.read_text())["count"], 1)
+
+    def test_an_untrustworthy_ledger_refuses_to_send(self):
+        import canopy_source as cs
+        bad = ["", "{not json", "[]", "null", '{"month": "2026-12"}',
+               '{"month": "2026-12", "count": -1}', '{"month": "2026-12", "count": "3"}',
+               '{"month": "2026-12", "count": true}', '{"month": "2026-13", "count": 1}',
+               '{"month": "Dec 2026", "count": 1}',
+               '{"month": "2027-01", "count": 1}']          # dated after "now"
+        for text in bad:
+            with self.subTest(text=text):
+                self.usage.write_text(text)
+                c, http = self.client(canopy_product_body())
+                with self.assertRaises(cs.CanopyBudgetError):
+                    c.product("B0ABCD1234")
+                self.assertEqual(http.requests, [])
+                self.assertEqual(self.usage.read_text(), text)    # never overwritten
+
+    def test_a_ledger_that_cannot_be_written_refuses_to_send(self):
+        import canopy_source as cs
+        c, http = self.client(canopy_product_body())
+        with patch.object(cs.os, "replace", side_effect=PermissionError("locked")):
+            with self.assertRaises(cs.CanopyBudgetError) as ctx:
+                c.product("B0ABCD1234")
+        self.assertIn("cannot record usage", str(ctx.exception))
+        self.assertEqual(http.requests, [])
+
+    def test_the_quota_default_is_100_and_the_env_overrides_it(self):
+        import canopy_source as cs
+        self.assertEqual(cs.DEFAULT_MONTHLY_QUOTA, 100)
+        with patch.dict(os.environ):
+            os.environ.pop(cs.QUOTA_ENV, None)
+            self.assertEqual(cs.configured_quota(), 100)
+        with patch.dict(os.environ, {cs.QUOTA_ENV: "250"}):
+            self.assertEqual(cs.configured_quota(), 250)
+        for bad in ("0", "-1", "x", "", "3.5", "99999999"):
+            with self.subTest(bad=bad), patch.dict(os.environ, {cs.QUOTA_ENV: bad}):
+                self.assertEqual(cs.configured_quota(), 100)
+
+    def test_the_usage_file_location_is_configurable(self):
+        import canopy_source as cs
+        with patch.dict(os.environ, {cs.USAGE_FILE_ENV: str(self.usage)}):
+            self.assertEqual(cs.default_usage_path(), self.usage)
+
+    def test_no_key_refuses_at_construction_and_names_the_variable_only(self):
+        import canopy_source as cs
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop(cs.KEY_ENV, None)
+            with self.assertRaises(cs.CanopyAuthError) as ctx:
+                cs.CanopyClient()
+        self.assertIn("CANOPY_API_KEY", str(ctx.exception))
+        with patch.dict(os.environ, {cs.KEY_ENV: "   "}):
+            with self.assertRaises(cs.CanopyAuthError):
+                cs.CanopyClient()
+
+    def test_the_key_comes_from_the_environment_and_is_not_in_the_repr(self):
+        import canopy_source as cs
+        with patch.dict(os.environ, {cs.KEY_ENV: self.KEY}):
+            c = cs.CanopyClient(ledger=self.ledger(), opener=FakeCanopyHTTP())
+        self.assertNotIn(self.KEY, repr(c))
+        self.assertNotIn(self.KEY, str(c))
+
+    def test_the_real_opener_never_follows_a_redirect(self):
+        # A redirect would re-send the API-KEY header to wherever it points.
+        import urllib.request
+        import canopy_source as cs
+        req = urllib.request.Request("https://rest.canopyapi.co/api/amazon/product")
+        handler = cs._NoRedirect()
+        self.assertIsNone(handler.redirect_request(
+            req, None, 302, "Found", {}, "https://evil.example/steal"))
+
+
+class TestCanopyFindProduct(unittest.TestCase):
+    def search_results(self, *pairs):
+        return canopy_search_body([{"asin": a, "title": t} for a, t in pairs])
+
+    def run_find(self, script, query="widget for dogs", exclude=()):
+        import datetime
+        import canopy_source as cs
+        http = FakeCanopyHTTP(*script)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        ledger = cs.UsageLedger(Path(tmp.name) / "u.json", 100,
+                                today=lambda: datetime.date(2026, 12, 7))
+        c = cs.CanopyClient(api_key="k", ledger=ledger, opener=http)
+        return cs.find_product(c, query, exclude=set(exclude)), c, http
+
+    def test_takes_the_first_candidate_that_passes_the_screen(self):
+        found, c, http = self.run_find([
+            self.search_results(("B0AAAAAAA1", "Acme Widget"), ("B0AAAAAAA2", "Zeta Widget"),
+                                ("B0AAAAAAA3", "Acme Widget Pro"), ("B0AAAAAAA4", "Yoyo Widget")),
+            canopy_product_body(rating=3.9),                      # too low
+            canopy_product_body(title="Zeta Widget Medium"),      # passes
+        ])
+        self.assertEqual(found["asin"], "B0AAAAAAA2")
+        self.assertEqual(found["name"], "Zeta Widget Medium")
+        self.assertEqual(c.calls, 3)
+        # runners-up: other search titles, a different brand from the pick, at most 2
+        self.assertEqual(found["runners_up"], "Acme Widget; Yoyo Widget")
+
+    def test_screens_out_of_stock_few_reviews_and_missing_review_counts(self):
+        for over in ({"isInStock": False}, {"ratingsTotal": 99}, {"ratingsTotal": None},
+                     {"rating": 3.99}):
+            with self.subTest(over=over):
+                found, c, _ = self.run_find([
+                    self.search_results(("B0AAAAAAA1", "Acme Widget")),
+                    canopy_product_body(**over)])
+                self.assertIsNone(found)
+
+    def test_boundaries_pass(self):
+        found, _, _ = self.run_find([
+            self.search_results(("B0AAAAAAA1", "Acme Widget")),
+            canopy_product_body(rating=4.0, ratingsTotal=100)])
+        self.assertEqual(found["asin"], "B0AAAAAAA1")
+
+    def test_at_most_three_product_lookups_per_query(self):
+        found, c, http = self.run_find([
+            self.search_results(*[(f"B0AAAAAAA{i}", f"Brand{i} Widget") for i in range(1, 7)]),
+            canopy_product_body(rating=3.0), canopy_product_body(rating=3.0),
+            canopy_product_body(rating=3.0)])
+        self.assertIsNone(found)
+        self.assertEqual(c.calls, 1 + 3)
+
+    def test_excluded_asins_are_skipped_without_a_call(self):
+        found, c, _ = self.run_find([
+            self.search_results(("B0AAAAAAA1", "Acme Widget"), ("B0AAAAAAA2", "Zeta Widget")),
+            canopy_product_body()], exclude={"B0AAAAAAA1"})
+        self.assertEqual(found["asin"], "B0AAAAAAA2")
+        self.assertEqual(c.calls, 2)
+
+    def test_a_not_found_or_malformed_candidate_moves_on(self):
+        found, c, _ = self.run_find([
+            self.search_results(("B0AAAAAAA1", "Acme Widget"), ("B0AAAAAAA2", "Zeta Widget"),
+                                ("B0AAAAAAA3", "Yoyo Widget")),
+            404, {"weird": 1}, canopy_product_body()])
+        self.assertEqual(found["asin"], "B0AAAAAAA3")
+
+    def test_no_results_costs_one_call_and_finds_nothing(self):
+        found, c, _ = self.run_find([canopy_search_body([])])
+        self.assertIsNone(found)
+        self.assertEqual(c.calls, 1)
+
+    def test_a_fatal_status_mid_run_propagates(self):
+        import canopy_source as cs
+        with self.assertRaises(cs.CanopyQuotaError):
+            self.run_find([self.search_results(("B0AAAAAAA1", "Acme Widget")), 429])
+
+    def test_a_search_shape_error_is_not_fatal_just_no_result(self):
+        found, c, _ = self.run_find([{"nothing": "here"}])
+        self.assertIsNone(found)
+        self.assertEqual(c.calls, 1)
+
+
+class TestCanopyRealBodies(unittest.TestCase):
+    """Runs the parsers over bodies captured from the live API into
+    _test_fixtures/canopy/ (search_*.json, product_B0*.json). Skipped until a capture
+    exists; the first capture is what verifies the doc-derived shapes above."""
+
+    DIR = Path(__file__).parent / "_test_fixtures" / "canopy"
+
+    def test_captured_bodies_parse(self):
+        import canopy_source as cs
+        searches = sorted(self.DIR.glob("search_*.json"))
+        products = sorted(self.DIR.glob("product_B0*.json"))
+        if not (searches or products):
+            self.skipTest("no live capture yet")
+        for p in searches:
+            with self.subTest(p.name):
+                results = cs.parse_search(json.loads(p.read_text(encoding="utf-8")))
+                self.assertTrue(results, "a real search returned no usable results")
+        for p in products:
+            with self.subTest(p.name):
+                asin = p.stem.split("_", 1)[1]
+                card = cs.parse_product(json.loads(p.read_text(encoding="utf-8")), asin)
+                self.assertEqual(card["asin"], asin)
+
+
+class TestRefillProductsCanopyRung(unittest.TestCase):
+    """refill_products.resolve_product: Canopy is the first rung of the ladder when
+    AMAZON_SOURCE is canopy (the default); PA-API and the scrape stay behind it, and
+    browser keeps the old ladder untouched."""
+
+    CARD = {"asin": "B0AAAAAAA1", "name": "Acme Widget for Dogs, Medium",
+            "image": CANOPY_GOOD_IMAGE, "price": "24.99", "stars": 4.6,
+            "ratings_total": 1234, "in_stock": True, "runners_up": "Zeta Widget Set"}
+
+    def resolve(self, source, found, fit=True):
+        import refill_products as rp
+        client = MagicMock(name="canopy-client")
+        scrape = MagicMock(side_effect=RuntimeError("scrape blocked"))
+        with patch.object(rp, "AMAZON_SOURCE", source),              patch.object(rp, "PAAPI_ACCESS_KEY", ""),              patch.object(rp, "canopy_client", return_value=client) as make,              patch.object(rp.canopy_source, "find_product", return_value=found) as find,              patch.object(rp, "fetch_search_html", scrape),              patch.object(rp, "llm_fit_check", return_value=fit),              patch.object(rp, "log", lambda *a, **k: None):
+            out = rp.resolve_product("Best Widgets", "widget for dogs")
+        return out, make, find, scrape, client
+
+    def test_canopy_answers_first_and_nothing_else_is_tried(self):
+        out, make, find, scrape, client = self.resolve("canopy", dict(self.CARD))
+        self.assertEqual((out["asin"], out["price"], out["stars"]),
+                         ("B0AAAAAAA1", "24.99", 4.6))
+        self.assertEqual(out["runners_up"], "Zeta Widget Set")
+        find.assert_called_once_with(client, "widget for dogs")
+        scrape.assert_not_called()
+
+    def test_when_canopy_finds_nothing_the_old_ladder_still_runs(self):
+        out, _, find, scrape, _ = self.resolve("canopy", None)
+        self.assertIsNone(out)                  # the (blocked) scrape was tried, held
+        scrape.assert_called_once()
+
+    def test_the_fit_check_still_gates_a_canopy_card(self):
+        out, *_ = self.resolve("canopy", dict(self.CARD), fit=False)
+        self.assertIsNone(out)
+
+    def test_a_canopy_card_must_still_pass_validate_candidate(self):
+        out, *_ = self.resolve("canopy", dict(self.CARD, image="https://evil.example/x.jpg"))
+        self.assertIsNone(out)
+
+    def test_browser_source_never_touches_canopy(self):
+        out, make, find, scrape, _ = self.resolve("browser", dict(self.CARD))
+        make.assert_not_called()
+        find.assert_not_called()
+        scrape.assert_called_once()
+
+    def _run_main(self, error, source="canopy"):
+        import refill_products as rp
+        written = []
+        with tempfile.TemporaryDirectory() as tmp,              patch.object(rp, "AMAZON_SOURCE", source),              patch.object(rp, "PLACEHOLDERS_ONLY", False),              patch.object(rp, "FORCE", True),              patch.object(rp, "load_products", lambda: []),              patch.object(rp, "published_slugs", lambda: set()),              patch.object(rp, "ideate_topics", lambda *a, **k: [{
+                 "topic": "best-heated-cat-beds", "title": "T", "keyword": "k",
+                 "species": "cat", "category": "beds",
+                 "topical_sheet": "HAPPYPET_SHEET_ID_HOME", "amazon_search_query": "q"}]),              patch.object(rp, "resolve_product", side_effect=error),              patch.object(rp, "write_products", lambda path, data: written.append(data)),              patch.object(rp, "RESULT_PATH", Path(tmp) / "r.json"),              patch.object(rp.time, "sleep", lambda *_: None),              patch.object(rp, "log") as log:
+            with self.assertRaises(SystemExit) as cm:
+                rp.main()
+        return cm.exception.code, written, [c.args[0] for c in log.call_args_list]
+
+    def test_a_fatal_canopy_error_aborts_with_exit_2_and_writes_nothing(self):
+        import canopy_source as cs
+        for exc in (cs.CanopyQuotaError("Canopy quota or rate limit hit (HTTP 429)"),
+                    cs.CanopyAuthError("Canopy refused the key (HTTP 401)"),
+                    cs.CanopyBudgetError("monthly quota reached: 100 of 100 Canopy calls used")):
+            with self.subTest(exc=type(exc).__name__):
+                code, written, lines = self._run_main(exc)
+                self.assertEqual(code, 2)
+                self.assertEqual(written, [])
+                self.assertTrue(any("CANOPY ABORT" in l and str(exc) in l for l in lines), lines)
+
+    def test_a_bad_amazon_source_is_refused_up_front(self):
+        import refill_products as rp
+        with patch.object(rp, "AMAZON_SOURCE", "scrape"):
+            with self.assertRaises(SystemExit) as cm:
+                rp.main()
+        self.assertIn("AMAZON_SOURCE", str(cm.exception))
+
+    def test_canopy_client_is_built_once_and_needs_the_key(self):
+        import refill_products as rp
+        import canopy_source as cs
+        with patch.object(rp, "_CANOPY", None), patch.dict(os.environ):
+            os.environ.pop("CANOPY_API_KEY", None)
+            with self.assertRaises(cs.CanopyAuthError):
+                rp.canopy_client()
+        with patch.object(rp, "_CANOPY", None),              patch.dict(os.environ, {"CANOPY_API_KEY": "k"}),              patch.object(rp.canopy_source, "CanopyClient") as ctor:
+            first = rp.canopy_client()
+            self.assertIs(rp.canopy_client(), first)
+            ctor.assert_called_once_with()
+
+
+class TestCaptureCanopyFixtures(unittest.TestCase):
+    """capture_canopy_fixtures.py: exactly one search and one product call,
+    raw bodies to disk, the key nowhere."""
+
+    KEY = "TESTKEY-capture-not-real-789"
+
+    def run_capture(self, *script, argv=("--term", "dog bed", "--asin", "B0ABCD1234")):
+        import datetime
+        import io
+        import canopy_source as cs
+        import capture_canopy_fixtures as cap
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        out = Path(tmp.name) / "fixtures"
+        http = FakeCanopyHTTP(*script)
+        ledger = cs.UsageLedger(Path(tmp.name) / "u.json", 100,
+                                today=lambda: datetime.date(2026, 12, 7))
+        client = cs.CanopyClient(api_key=self.KEY, ledger=ledger, opener=http)
+        buf = io.StringIO()
+        with patch.object(cap.canopy_source, "CanopyClient", lambda: client),              contextlib.redirect_stdout(buf):
+            rc = cap.main([*argv, "--out", str(out)])
+        return rc, buf.getvalue(), out, http, client
+
+    def test_two_calls_two_raw_bodies(self):
+        search = canopy_search_body([{"asin": "B0AAAAAAA1", "title": "Acme Bed"}])
+        product = canopy_product_body()
+        rc, text, out, http, client = self.run_capture(search, product)
+        self.assertEqual(rc, 0, text)
+        self.assertEqual(len(http.requests), 2)
+        self.assertEqual(client.calls, 2)
+        self.assertEqual(json.loads((out / "search_dog-bed.json").read_text(encoding="utf-8")), search)
+        self.assertEqual(json.loads((out / "product_B0ABCD1234.json").read_text(encoding="utf-8")), product)
+        self.assertEqual(sorted(p.name for p in out.iterdir()),
+                         ["product_B0ABCD1234.json", "search_dog-bed.json"])
+
+    def test_the_key_is_in_no_output_and_no_file(self):
+        rc, text, out, http, _ = self.run_capture(
+            canopy_search_body([]), canopy_product_body())
+        self.assertNotIn(self.KEY, text)
+        for f in out.iterdir():
+            self.assertNotIn(self.KEY, f.read_text(encoding="utf-8"))
+        self.assertEqual(http.requests[0].get_header("Api-key"), self.KEY)
+
+    def test_a_body_that_echoes_the_key_is_not_kept(self):
+        with self.assertRaises(SystemExit):
+            self.run_capture(canopy_search_body([{"asin": "B0AAAAAAA1",
+                                                  "title": f"x {self.KEY}"}]))
+
+    def test_a_failure_stops_after_the_first_call_and_exits_2(self):
+        rc, text, out, http, _ = self.run_capture(429)
+        self.assertEqual(rc, 2)
+        self.assertIn("CanopyQuotaError", text)
+        self.assertEqual(len(http.requests), 1)
+        self.assertFalse(out.exists() and any(out.iterdir()))
+
+    def test_bad_arguments_cost_no_call(self):
+        for argv in (("--term", "x", "--asin", "NEEDS_ASIN"), ("--term", " ", "--asin", "B0ABCD1234")):
+            with self.subTest(argv=argv):
+                with self.assertRaises(SystemExit):
+                    self.run_capture(argv=argv)
 
 
 if __name__ == "__main__":
