@@ -34,7 +34,7 @@ Each pick suits a different coat and a different level of patience, from yours a
 
 The best cat brush is the one that suits your cat's coat. Start here, then read the picks below.
 
-- **Short coat that leaves hair on every dark surface:** a de-shedding brush or shedding tool. The [Aumuca Cat Shedding Brush](https://www.amazon.com/dp/B098P6164W?tag=happypetdc-20) is my pick to start with, and the SleekEZ is the shedding tool option.
+- **Short coat that leaves hair on every dark surface:** a de-shedding brush or shedding tool. The [Aumuca Cat Shedding Brush](https://www.amazon.com/dp/B098P6164W?tag=happypetdc-20) is our pick to start with, and the SleekEZ is the shedding tool option.
 - **Long coat with knots behind the ears and under the legs:** a slicker brush, plus a comb. The Swihauk slicker works through tangles that a de-shedding head skips over.
 - **You hate picking fur out of the brush:** a self-cleaning design, like the Swihauk.
 - **A wary cat, or an older cat with a thin coat:** whichever tool you choose, use a light hand and keep sessions short.
