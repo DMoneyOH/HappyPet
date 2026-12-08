@@ -72,13 +72,13 @@ Nylabone Power Chew toys are crafted from tough nylon, designed to stand up to e
 
 ### West Paw Zogoflex Hurley Dog Bone
 
-The West Paw Zogoflex Hurley Dog Bone is another contender among tough toys. What sets this bone apart is its unique material: Zogoflex. The maker says this proprietary blend is durable, buoyant and flexible, and that it is BPA-free, phthalate-free and FDA compliant. It’s perfect for fetch, tug-of-war, or just a good old-fashioned chew session. Plus, it comes with a one-time replacement guarantee if your dog manages to damage it, which speaks volumes about the manufacturer's confidence in its durability.
+The West Paw Zogoflex Hurley Dog Bone is another contender among tough toys. What sets this bone apart is its unique material: Zogoflex. The maker says this proprietary blend is durable, buoyant and flexible, and that it is BPA-free, phthalate-free and FDA compliant. It’s perfect for fetch, tug-of-war, or just a good old-fashioned chew session. West Paw backs its Zogoflex toys with its Love It Guarantee. If your dog damages the toy within 6 months of purchase, West Paw will replace it once per household for each toy design. You need a receipt or proof of purchase.
 
 **Pros:**
 *   Made from flexible Zogoflex material
 *   BPA-free
 *   Floats in water, great for pool or lake play
-*   Manufacturer's guarantee for peace of mind
+*   Covered by West Paw's Love It Guarantee (one replacement per toy design, within 6 months, receipt required)
 
 **Cons:**
 *   Can be a bit pricey upfront
