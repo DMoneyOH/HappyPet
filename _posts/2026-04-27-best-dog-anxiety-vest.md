@@ -88,7 +88,7 @@ Yes. Calming vest, anxiety vest and pressure wrap are names for the same kind of
 
 ### Will a calming vest work on my dog?
 
-There's no way to know ahead of time. Results vary from dog to dog, and Amazon's review summary shows that split: some owners say it works wonders, others say it didn't work at all. The ThunderShirt comes with a 100-day money-back guarantee, which gives you time to see how your dog takes to it.
+There's no way to know ahead of time, because dogs respond differently to a fitted wrap. The ThunderShirt comes with a 100-day money-back guarantee, which gives you time to see how your dog takes to it.
 
 ### What size ThunderShirt does my dog need?
 
