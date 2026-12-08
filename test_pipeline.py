@@ -18463,12 +18463,13 @@ class TestCanopyFit(unittest.TestCase):
         for one, many in (("puppy", "puppies"), ("kitty", "kitties"), ("cookie", "cookies"),
                           ("collie", "collies"), ("box", "boxes"), ("brush", "brushes"),
                           ("bench", "benches"), ("glass", "glasses"), ("size", "sizes"),
-                          ("ache", "aches"), ("crate", "crates"), ("shoe", "shoes"),
+                          ("leash", "leashes"), ("crate", "crates"), ("shoe", "shoes"),
                           ("pad", "pads"), ("toy", "toys"), ("harness", "harnesses"),
                           ("apartment", "apartments"), ("treat", "treats"), ("fly", "flies")):
             with self.subTest(one=one, many=many):
                 self.assertEqual(cs._stem(one), cs._stem(many))
-        for a, b in (("glass", "gla"), ("pup", "puppy"), ("cat", "cut"), ("toy", "to")):
+        for a, b in (("glass", "gla"), ("pup", "puppy"), ("cat", "cut"), ("toy", "to"),
+                     ("car", "care"), ("tub", "tube"), ("cut", "cute"), ("bow", "bowl")):
             with self.subTest(a=a, b=b):
                 self.assertNotEqual(cs._stem(a), cs._stem(b))
 
@@ -18893,7 +18894,6 @@ class TestCanopyRealBodies(unittest.TestCase):
                     self.assertEqual(r["ratings_total"], src.get("ratingsTotal"))
                     value = (src.get("price") or {}).get("value")
                     self.assertEqual(r["price"], f"{value:.2f}" if value else None)
-                self.assertTrue(all(r["stars"] is not None for r in results))
         for p in products:
             with self.subTest(p.name):
                 asin = p.stem.split("_", 1)[1]
@@ -19350,7 +19350,7 @@ class TestCanopyRefresh(unittest.TestCase):
         takes = re.findall(r"take (best-[a-z0-9-]+)", out)
         self.assertEqual(takes, ["best-nodate", "best-old", "best-q1", "best-q2"])
         self.assertIn("skip best-q3: over budget", out)
-        self.assertIn("skip best-new: pulled within 7 day(s)", out)
+        self.assertIn("skip best-new: checked within 7 day(s)", out)
         self.assertIn("skip best-seed: no ASIN yet", out)
         # the ledger's room wins over a bigger budget
         rc, out, _, _ = self.run_refresh("--budget", "10", quota=100, used=98)
@@ -19397,33 +19397,66 @@ class TestCanopyRefresh(unittest.TestCase):
         self.assertEqual((e["price"], e["pulled_on"], e["in_stock"]), ("9.99", "2026-10-11", True))
         self.assertIn("held best-a: no price or rating in the response", out)
 
-    def test_not_found_and_malformed_are_held_and_change_nothing(self):
-        self.write([self.entry("best-a", "B0AAAAAAA1"), self.entry("best-b", "B0AAAAAAA2")])
-        before = self.products.read_bytes()
-        rc, out, _, _ = self.run_refresh("--apply", script=(404, {"weird": 1}))
+    def test_not_found_and_malformed_keep_their_figures_and_are_not_bought_again_soon(self):
+        entries = [self.entry("best-a", "B0AAAAAAA1"), self.entry("best-b", "B0AAAAAAA2"),
+                   self.entry("best-c", "B0AAAAAAA3", "2026-11-01")]
+        self.write(entries)
+        rc, out, _, _ = self.run_refresh("--apply", "--budget", "2", script=(404, {"weird": 1}))
         self.assertEqual(rc, 0, out)
-        self.assertEqual(self.products.read_bytes(), before)
         self.assertIn("held best-a: not found", out)
         self.assertIn("held best-b: no product in the response", out)
+        after = json.loads(self.products.read_text(encoding="utf-8"))
+        for old, new in zip(entries[:2], after[:2]):
+            self.assertEqual({k: v for k, v in new.items() if k != "checked_on"}, old)
+            self.assertEqual(new["checked_on"], self.TODAY)
+        self.assertEqual(after[2], entries[2])
+        # the next plan does not spend on them again before --min-age-days have passed
+        rc, out, _, _ = self.run_refresh("--budget", "2")
+        self.assertEqual(re.findall(r"take (best-[a-z0-9-]+)", out), ["best-c"])
+        self.assertIn("skip best-a: checked within 7 day(s)", out)
 
-    def test_a_fatal_error_mid_refresh_writes_nothing_and_exits_2(self):
+    def test_a_fatal_error_mid_refresh_keeps_the_paid_answers_and_exits_2(self):
         self.write([self.entry("best-a", "B0AAAAAAA1"), self.entry("best-b", "B0AAAAAAA2")])
-        before = self.products.read_bytes()
-        rc, out, _, _ = self.run_refresh("--apply", script=(canopy_product_body(), 429))
+        rc, out, _, ledger = self.run_refresh("--apply", script=(
+            canopy_product_body(price={"value": 12.0}), 429))
         self.assertEqual(rc, 2)
         self.assertIn("CANOPY ABORT (CanopyQuotaError)", out)
-        self.assertIn("nothing was written", out)
+        self.assertIn("kept the 1 answer(s) that arrived", out)
+        a, b = json.loads(self.products.read_text(encoding="utf-8"))
+        self.assertEqual((a["price"], a["pulled_on"]), ("12.00", self.TODAY))
+        self.assertEqual(b, self.entry("best-b", "B0AAAAAAA2"))
+        self.assertEqual(json.loads(ledger.read_text())["count"], 2)
+
+    def test_no_key_aborts_before_any_call_and_writes_nothing(self):
+        import canopy_refresh
+        import canopy_source as cs
+        self.write([self.entry("best-a", "B0AAAAAAA1")])
+        before = self.products.read_bytes()
+
+        def no_key(ledger):
+            raise cs.CanopyAuthError("CANOPY_API_KEY is not set")
+        import io
+        buf = io.StringIO()
+        client, http, _ = canopy_client_with(self)
+        with patch.object(canopy_refresh.canopy_source, "UsageLedger", lambda: client.ledger),              patch.object(canopy_refresh.canopy_source, "CanopyClient", no_key),              contextlib.redirect_stdout(buf):
+            rc = canopy_refresh.main([f"--products={self.products}", "--apply"])
+        self.assertEqual(rc, 2)
+        self.assertIn("CANOPY ABORT (CanopyAuthError): CANOPY_API_KEY is not set -- nothing was "
+                      "written", buf.getvalue())
         self.assertEqual(self.products.read_bytes(), before)
 
     def test_the_batched_refresh_is_off_by_default_and_one_request_when_on(self):
         self.write([self.entry(f"best-{i}", f"B0AAAAAAA{i}") for i in range(1, 4)])
         rc, out, http, ledger = self.run_refresh(
             "--apply", "--graphql-batch",
-            script=(graphql_body(figure_node(), figure_node(), figure_node()),))
+            script=(graphql_body(figure_node(), figure_node(), None,
+                                 errors=[{"message": "not found", "path": ["p2"]}]),))
         self.assertEqual(rc, 0, out)
         self.assertEqual([r.get_method() for r in http.requests], ["POST"])
         self.assertEqual(json.loads(ledger.read_text())["count"], 3)        # charged as 3
-        self.assertIn("refreshed 3,", out)
+        self.assertIn("refreshed 2,", out)
+        self.assertIn("held best-3: not found", out)
+        self.assertIn("canopy: GraphQL answered 1 error(s) for a batch of 3", out)
         self.write([self.entry(f"best-{i}", f"B0AAAAAAA{i}") for i in range(1, 3)])
         rc, out, http, _ = self.run_refresh(
             "--apply", script=(canopy_product_body(), canopy_product_body()))

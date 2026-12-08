@@ -262,10 +262,11 @@ _FIT_STOP = frozenset({"for", "with", "and", "the", "of", "in", "on", "a", "an",
 def _stem(word: str) -> str:
     """One form for a word's singular and plural, used on both sides of the fit check,
     so it only has to be the same for both, not a real word: puppy and puppies are both
-    'puppi', size and sizes both 'siz', glass and glasses both 'glass'."""
+    'puppi', box and boxes both 'box', glass and glasses both 'glass'. A final e stays,
+    so car and care stay apart; the cost is ache/aches, which do not fold."""
     if len(word) > 4 and word.endswith("ies"):
         return word[:-3] + "i"
-    if len(word) > 4 and word.endswith(("ches", "shes", "xes", "sses", "zes")):
+    if len(word) > 4 and word.endswith(("ches", "shes", "xes", "sses")):
         word = word[:-2]
     elif len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is")):
         word = word[:-1]
@@ -273,8 +274,6 @@ def _stem(word: str) -> str:
         return word[:-2] + "i"
     if len(word) > 2 and word.endswith("y") and word[-2] not in "aeiou":
         return word[:-1] + "i"
-    if len(word) > 3 and word.endswith("e"):
-        return word[:-1]
     return word
 
 
@@ -548,12 +547,13 @@ class CanopyClient:
             self.skipped.append(f"{asin}: {exc}")
             return None
 
-    def figures(self, asins: list, batch: bool = False) -> dict:
+    def figures(self, asins: list, batch: bool = False, out: dict | None = None) -> dict:
         """{asin: parse_figures dict, or why it was held} for real ASINs. One REST
         product call each, or with `batch` one GraphQL request per BATCH_MAX. A not-found
-        or malformed product is held; a fatal error propagates."""
+        or malformed product is held; a fatal error propagates. Answers land in `out` as
+        they arrive, so a caller keeps the ones paid for before a fatal error."""
         asins = [a for a in dict.fromkeys(asins) if isinstance(a, str) and ASIN_RE.fullmatch(a)]
-        out = {}
+        out = {} if out is None else out
         if not batch:
             for asin in asins:
                 body = self.get_json("product", {"asin": asin, "domain": "US"})
@@ -569,6 +569,10 @@ class CanopyClient:
                 errors = body.get("errors") if isinstance(body, dict) else None
                 raise CanopyError(f"Canopy GraphQL answered with no data "
                                   f"({len(errors) if isinstance(errors, list) else 0} error(s))")
+            errors = body.get("errors")
+            if isinstance(errors, list) and errors:
+                self.skipped.append(f"GraphQL answered {len(errors)} error(s) for a batch of "
+                                    f"{len(chunk)}")
             for i, asin in enumerate(chunk):
                 out[asin] = self._figures_from(data, asin, lambda d, k=f"p{i}": d[k])
         return out

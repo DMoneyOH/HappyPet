@@ -131,16 +131,21 @@ python canopy_refresh.py                    # plan only: no call, no key needed
 python canopy_refresh.py --budget 5 --apply # spend up to 5 calls (key injected)
 ```
 
-- Plan: entries with a real ASIN whose `pulled_on` is at least `--min-age-days` old
-  (default 7), stalest first, ties in queue order, as many as fit in
+- Plan: entries with a real ASIN last checked at least `--min-age-days` ago (default 7),
+  least recently checked first, ties in queue order, as many as fit in
   min(`--budget` (default 10), calls left this month in the ledger). Every entry left out
   is listed with the reason: over budget, pulled recently, or no ASIN yet.
 - Per entry it writes `price`, `stars`, `ratings_total`, `in_stock` and `pulled_on`, and
   nothing else. Price, stars, review count and `pulled_on` change together from one
   response or not at all. A response without a price or rating keeps the old figures and
   their old date. A sold-out product gets `in_stock: false` and is reported as needing a
-  new pick.
-- A fatal Canopy error stops it with exit 2 and writes nothing, as `resolve` does.
+  new pick. Nothing reads `in_stock` yet: `generate_posts.py` still publishes a sold-out
+  pick, so act on the report.
+- Every entry asked about gets `checked_on` (today), whatever came back. "Last checked"
+  is the later of `pulled_on` and `checked_on`, so a product Canopy cannot answer for is
+  not bought again on the next run.
+- A fatal Canopy error stops it with exit 2. Each entry stands alone, so the answers that
+  arrived before the error (and were paid for) are written; no other entry changes.
 - It changes existing entries, which the auto-merge gate's refill rule refuses, so a
   refresh PR is merged by hand.
 

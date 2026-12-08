@@ -12,8 +12,9 @@ figures in their own text and are not touched here.
 
   canopy_refresh.py [--budget N] [--min-age-days D] [--graphql-batch] [--apply]
 
-Plan first: entries with a real ASIN whose pulled_on is at least --min-age-days old
-(default 7), stalest first, ties in queue order (the next to publish first), as many
+Plan first: entries with a real ASIN last checked at least --min-age-days ago (default
+7; the later of pulled_on and checked_on, which a refresh stamps whatever comes back),
+least recently checked first, ties in queue order (the next to publish first), as many
 as fit in min(--budget, calls left this month in the Canopy ledger). The plan names
 every entry it leaves out and why. Without --apply that is all: no call, no key needed,
 the ledger only read.
@@ -26,7 +27,8 @@ response without a price or rating keeps the old figures and their old date. A s
 product gets in_stock false and is listed as needing a new pick.
 
 A rejected key, a quota or rate limit, a dropped connection or an unreadable ledger
-aborts with exit 2 and writes nothing (as refill_cli resolve does). A refresh changes
+stops the run with exit 2. Each entry stands alone, so the answers that arrived before
+the error (and were paid for) are still written; nothing else is. A refresh changes
 existing entries, which the auto-merge gate's refill rule refuses, so its PR is merged
 by hand. Exit: 0 ok (plan shown, or refresh written); 2 on a Canopy abort.
 """
@@ -45,12 +47,18 @@ DEFAULT_BUDGET = 10
 DEFAULT_MIN_AGE_DAYS = 7
 
 
-def _pulled(entry: dict):
-    """The entry's pulled_on as a date, None when missing or not an ISO date."""
-    try:
-        return datetime.date.fromisoformat(entry.get("pulled_on"))
-    except (TypeError, ValueError):
-        return None
+def _last_checked(entry: dict):
+    """The later of the entry's pulled_on (when its figures were read) and checked_on
+    (when a refresh last asked about it, whatever came back), as a date; None when
+    neither is an ISO date. Orders the plan, so an entry Canopy cannot answer for does
+    not head every later plan."""
+    dates = []
+    for key in ("pulled_on", "checked_on"):
+        try:
+            dates.append(datetime.date.fromisoformat(entry.get(key)))
+        except (TypeError, ValueError):
+            pass
+    return max(dates, default=None)
 
 
 def plan_cost(count: int, batch: bool) -> int:
@@ -64,8 +72,8 @@ def plan_cost(count: int, batch: bool) -> int:
 
 def refresh_plan(products: list, today: datetime.date, calls: int, min_age_days: int,
                  batch: bool) -> dict:
-    """Which entries a refresh of at most `calls` ledger calls takes, stalest pulled_on
-    first (a missing date counts as stalest), ties in queue order. {"take": [entries],
+    """Which entries a refresh of at most `calls` ledger calls takes, least recently
+    checked first (_last_checked; no date counts as stalest), ties in queue order. {"take": [entries],
     "over_budget": [topics], "fresh": [topics], "no_asin": [topics]}."""
     plan = {"take": [], "over_budget": [], "fresh": [], "no_asin": []}
     eligible = []
@@ -74,11 +82,11 @@ def refresh_plan(products: list, today: datetime.date, calls: int, min_age_days:
                 and ASIN_RE.fullmatch(e["asin"])):
             plan["no_asin"].append(e.get("topic") if isinstance(e, dict) else None)
             continue
-        pulled = _pulled(e)
-        if pulled and (today - pulled).days < min_age_days:
+        checked = _last_checked(e)
+        if checked and (today - checked).days < min_age_days:
             plan["fresh"].append(e.get("topic"))
             continue
-        eligible.append((pulled or datetime.date.min, i, e))
+        eligible.append((checked or datetime.date.min, i, e))
     eligible.sort(key=lambda t: (t[0], t[1]))
     take = 0
     while take < len(eligible) and plan_cost(take + 1, batch) <= calls:
@@ -90,7 +98,9 @@ def refresh_plan(products: list, today: datetime.date, calls: int, min_age_days:
 
 def apply_figures(entry: dict, fig, today: str) -> tuple:
     """Write one product's refreshed figures into its entry. Returns (outcome, note),
-    outcome one of refreshed, out_of_stock, held."""
+    outcome one of refreshed, out_of_stock, held. checked_on is stamped whatever the
+    answer, so a product that is not found is not bought again next run."""
+    entry["checked_on"] = today
     if isinstance(fig, str):
         return "held", fig
     entry["in_stock"] = fig["in_stock"]
@@ -161,7 +171,7 @@ def main(argv=None) -> int:
     for topic in plan["over_budget"]:
         print(f"  skip {topic}: over budget")
     for topic in plan["fresh"]:
-        print(f"  skip {topic}: pulled within {args.min_age_days} day(s)")
+        print(f"  skip {topic}: checked within {args.min_age_days} day(s)")
     for topic in plan["no_asin"]:
         print(f"  skip {topic}: no ASIN yet")
     if not args.apply:
@@ -171,23 +181,29 @@ def main(argv=None) -> int:
         print("nothing to refresh")
         return 0
 
-    client = None
+    client, figs, aborted = None, {}, None
     try:
         client = canopy_source.CanopyClient(ledger=ledger)
-        figs = client.figures([e["asin"] for e in plan["take"]], batch=args.graphql_batch)
+        client.figures([e["asin"] for e in plan["take"]], batch=args.graphql_batch, out=figs)
     except canopy_source.CanopyError as exc:
-        return _abort(exc, client)
+        aborted = exc
+    if client is None:
+        return _abort(aborted, None)
+    # Each entry stands alone, so the answers paid for before a fatal error are kept.
     outcome = {"refreshed": [], "out_of_stock": [], "held": []}
     before = json.dumps(products)
     for e in plan["take"]:
-        kind, note = apply_figures(e, figs.get(e["asin"], "no answer for this ASIN"), today)
-        outcome[kind].append({"topic": e.get("topic"), "note": note})
+        if e["asin"] in figs:
+            kind, note = apply_figures(e, figs[e["asin"]], today)
+            outcome[kind].append({"topic": e.get("topic"), "note": note})
     if json.dumps(products) != before:
         write_products(path, products)
     for kind, label in (("refreshed", "refreshed"), ("out_of_stock", "OUT OF STOCK, needs a new pick"),
                         ("held", "held")):
         for item in outcome[kind]:
             print(f"{label} {item['topic']}: {item['note']}")
+    for why in client.skipped:
+        print(f"canopy: {why}")
     print(f"canopy calls this run: {client.calls}")
     print(f"refreshed {len(outcome['refreshed'])}, out of stock {len(outcome['out_of_stock'])}, "
           f"held {len(outcome['held'])}, skipped {len(plan['over_budget']) + len(plan['fresh'])}"
@@ -196,6 +212,10 @@ def main(argv=None) -> int:
         Path(args.result).write_text(json.dumps({**outcome, "skipped": {
             k: plan[k] for k in ("over_budget", "fresh", "no_asin")}, "calls": client.calls},
             indent=2) + "\n", encoding="utf-8")
+    if aborted:
+        print(f"CANOPY ABORT ({type(aborted).__name__}): {aborted} after {client.calls} "
+              f"call(s) -- kept the {len(figs)} answer(s) that arrived")
+        return 2
     return 0
 
 
