@@ -43,6 +43,7 @@ import http.client
 import json
 import os
 import re
+import time
 import unicodedata
 import urllib.error
 import urllib.parse
@@ -50,16 +51,18 @@ import urllib.request
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from amazon_common import ASIN_RE, is_sponsored_name
+from amazon_common import ASIN_RE, is_sponsored_name, pick_runners_up
 
 API_ROOT = "https://rest.canopyapi.co/api/amazon"
+GRAPHQL_URL = "https://graphql.canopyapi.co/"
 KEY_ENV = "CANOPY_API_KEY"
 QUOTA_ENV = "CANOPY_MONTHLY_QUOTA"
 USAGE_FILE_ENV = "CANOPY_USAGE_FILE"
 DEFAULT_MONTHLY_QUOTA = 100     # the Hobby plan
 MAX_QUOTA = 1_000_000
-MAX_LOOKUPS = 5             # product lookups spent on one query: the pick and its runner-ups
-RUNNER_UPS = 2              # other-brand products that also pass, named in `runners_up`
+MAX_LOOKUPS = 3             # product lookups spent on one query: the pick, or the next
+                            # candidate when it turns out sold out or unreadable
+RUNNER_UPS = 2              # other-brand search results that also pass, named in `runners_up`
 MIN_STARS = 4.0             # the session prompt's "4.0 stars or more with a
 MIN_RATINGS = 100           # substantial review count"
 TIMEOUT = 30
@@ -118,8 +121,61 @@ def default_usage_path() -> Path:
     return Path(raw) if raw else Path.home() / "happypet-refill" / "work" / "canopy-usage.json"
 
 
+LOCK_WAIT_SECONDS = 5.0     # how long reserve waits for another process's turn
+STALE_LOCK_SECONDS = 30     # a lock file older than this belongs to a dead process
+
+
+class _LedgerLock:
+    """A lock file next to the ledger, created exclusively, so two processes cannot both
+    read the count and each write back their own +n. The pattern of muse_needs.py. A
+    lock older than STALE_LOCK_SECONDS is cleared. If the turn does not come within
+    LOCK_WAIT_SECONDS, or the lock cannot be made, raises CanopyBudgetError: the call is
+    not sent and nothing is recorded."""
+
+    def __init__(self, path: Path):
+        self.path = path.with_name(path.name + ".lock")
+
+    def __enter__(self):
+        deadline = time.monotonic() + LOCK_WAIT_SECONDS
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise CanopyBudgetError(f"cannot lock the usage file ({type(exc).__name__}): "
+                                    f"{self.path}") from None
+        while True:
+            try:
+                os.close(os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+                return self
+            except (FileExistsError, PermissionError):
+                # PermissionError: on Windows a lock file another process is deleting
+                # right now refuses a new create. The same wait covers both.
+                try:
+                    if time.time() - self.path.stat().st_mtime > STALE_LOCK_SECONDS:
+                        self.path.unlink()
+                        continue
+                except FileNotFoundError:
+                    continue            # released between our two looks: take it now
+                except OSError:
+                    pass
+                if time.monotonic() >= deadline:
+                    raise CanopyBudgetError(
+                        f"the usage file is busy: another Canopy run holds {self.path}; "
+                        "nothing sent, try again") from None
+                time.sleep(0.05)
+            except OSError as exc:
+                raise CanopyBudgetError(f"cannot lock the usage file ({type(exc).__name__}): "
+                                        f"{self.path}") from None
+
+    def __exit__(self, *exc):
+        try:
+            self.path.unlink()
+        except OSError:
+            pass
+
+
 class UsageLedger:
-    """Calls made this calendar month, in one small JSON file: {"month", "count"}."""
+    """Calls made this calendar month, in one small JSON file: {"month", "count"}.
+    reserve() reads and rewrites it under a lock file (_LedgerLock)."""
 
     MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
@@ -156,15 +212,24 @@ class UsageLedger:
                                     f"({self.month()}): {self.path}")
         return count if month == self.month() else 0
 
-    def reserve(self) -> int:
-        """Record one call before it is sent; refuse when the quota is spent."""
-        used = self.used()
-        if used >= self.quota:
-            raise CanopyBudgetError(
-                f"monthly quota reached: {used} of {self.quota} Canopy calls used in "
-                f"{self.month()}; refusing to send another")
-        self._write({"month": self.month(), "count": used + 1})
-        return used + 1
+    def reserve(self, n: int = 1) -> int:
+        """Record `n` calls before the request is sent (a GraphQL batch is charged one
+        per product, see GRAPHQL_CHARGE_PER_PRODUCT); refuse when they would pass the
+        quota, writing nothing."""
+        if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+            raise ValueError(f"reserve needs a whole number of calls from 1, not {n!r}")
+        with _LedgerLock(self.path):
+            used = self.used()
+            if used >= self.quota:
+                raise CanopyBudgetError(
+                    f"monthly quota reached: {used} of {self.quota} Canopy calls used in "
+                    f"{self.month()}; refusing to send another")
+            if used + n > self.quota:
+                raise CanopyBudgetError(
+                    f"not enough quota left: {used} of {self.quota} Canopy calls used in "
+                    f"{self.month()}, this request needs {n}; refusing to send it")
+            self._write({"month": self.month(), "count": used + n})
+            return used + n
 
     def _write(self, data: dict) -> None:
         tmp = self.path.with_name(self.path.name + ".tmp")
@@ -234,38 +299,40 @@ def product_name(title: str, brand: str | None, limit: int) -> str:
     return name
 
 
-def _fit_text(node: dict, title: str) -> str:
-    """What a topic's key terms are looked for in: the title, the highlights, the
-    feature bullets and the category names, lower case."""
-    bullets = node.get("featureBullets")
-    cats = node.get("categories")
-    parts = [title, node.get("itemHighlights")]
-    parts += [b for b in bullets] if isinstance(bullets, list) else []
-    parts += [c.get("name") for c in cats if isinstance(c, dict)] if isinstance(cats, list) else []
-    return " ".join(p for p in parts if isinstance(p, str)).lower()
-
-
 _FIT_STOP = frozenset({"for", "with", "and", "the", "of", "in", "on", "a", "an", "to", "best",
                        "by", "from", "or", "at", "as", "your", "you", "it", "is"})
 
 
 def _stem(word: str) -> str:
-    if len(word) > 4 and word.endswith(("ches", "shes", "xes", "sses", "zes")):
-        return word[:-2]
-    if len(word) > 3 and word.endswith("s") and not word.endswith("ss"):
-        return word[:-1]
+    """One form for a word's singular and plural, used on both sides of the fit check,
+    so it only has to be the same for both, not a real word: puppy and puppies are both
+    'puppi', box and boxes both 'box', glass and glasses both 'glass'. A final e stays,
+    so car and care stay apart; the cost is ache/aches, which do not fold."""
+    if len(word) > 4 and word.endswith("ies"):
+        return word[:-3] + "i"
+    if len(word) > 4 and word.endswith(("ches", "shes", "xes", "sses")):
+        word = word[:-2]
+    elif len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is")):
+        word = word[:-1]
+    if len(word) > 3 and word.endswith("ie"):
+        return word[:-2] + "i"
+    if len(word) > 2 and word.endswith("y") and word[-2] not in "aeiou":
+        return word[:-1] + "i"
     return word
 
 
-def fit_problem(query: str, card: dict) -> str | None:
+def fit_problem(query: str, text: str) -> str | None:
     """None when every key term of the topic's search query (its words but the joining
-    ones, plurals folded) appears in the product's title, highlights, feature bullets or
-    categories; else which ones do not. A pick for 'breakaway cat collar' has to say
-    breakaway somewhere."""
+    ones, plurals folded) appears in `text`, a search result's title. Else which ones do
+    not, as the query spells them. A pick for 'breakaway cat collar' has to say
+    breakaway."""
     words = re.findall(r"[a-z0-9]+", (query or "").lower())
-    need = list(dict.fromkeys(_stem(w) for w in words if w not in _FIT_STOP and len(w) > 1))
-    have = {_stem(w) for w in re.findall(r"[a-z0-9]+", card.get("fit_text", ""))}
-    missing = [t for t in need if t not in have]
+    need = {}
+    for w in words:
+        if w not in _FIT_STOP and len(w) > 1:
+            need.setdefault(_stem(w), w)
+    have = {_stem(w) for w in re.findall(r"[a-z0-9]+", (text or "").lower())}
+    missing = [w for t, w in need.items() if t not in have]
     return f"does not mention {', '.join(missing)}" if missing else None
 
 
@@ -309,11 +376,8 @@ def parse_product(body, asin: str) -> dict | None:
         raise CanopyShapeError("isInStock is not a boolean")
     price = node.get("price")
     value = _number(price.get("value") if isinstance(price, dict) else None, "price.value")
-    try:
-        cents = Decimal(str(value)).quantize(Decimal("0.01"))
-    except InvalidOperation:
-        raise CanopyShapeError("price.value is not a decimal") from None
-    if not 0 < cents < 100000:
+    cents = _price_text(value)
+    if cents is None:
         raise CanopyShapeError("price.value is out of range")
     stars = _number(node.get("rating"), "rating")
     if not 0 <= stars <= 5:
@@ -323,11 +387,34 @@ def parse_product(body, asin: str) -> dict | None:
         if isinstance(total, bool) or not isinstance(total, int) or total < 0:
             raise CanopyShapeError("ratingsTotal is not a whole number")
     return {"asin": asin, "name": name, "image": image.strip(),
-            "price": f"{cents:.2f}", "stars": stars,
+            "price": cents, "stars": stars,
             "ratings_total": total, "in_stock": in_stock, "upc": _upc(node),
             "brand": brand, "title": title,
-            "runner_name": product_name(title, brand, NAME_SHORT_MAX),
-            "fit_text": _fit_text(node, title)}
+            "runner_name": product_name(title, brand, NAME_SHORT_MAX)}
+
+
+def _price_text(value) -> str | None:
+    """A price as products.json keeps it, two decimals ("24.99"); None unless it is a
+    number above 0 and under 100000."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        cents = Decimal(str(value)).quantize(Decimal("0.01"))
+    except InvalidOperation:
+        return None
+    return f"{cents:.2f}" if 0 < cents < 100000 else None
+
+
+def _search_figures(r: dict) -> dict:
+    """The price, rating and review count a search result carries, each None when it is
+    missing or not the documented type. A None never passes search_screen."""
+    price = r.get("price")
+    stars, total = r.get("rating"), r.get("ratingsTotal")
+    ok_stars = not isinstance(stars, bool) and isinstance(stars, (int, float)) and 0 <= stars <= 5
+    ok_total = not isinstance(total, bool) and isinstance(total, int) and total >= 0
+    return {"price": _price_text(price.get("value") if isinstance(price, dict) else None),
+            "stars": stars if ok_stars else None,
+            "ratings_total": total if ok_total else None}
 
 
 def _upc(node: dict) -> str | None:
@@ -341,7 +428,8 @@ def _upc(node: dict) -> str | None:
 
 
 def parse_search(body) -> list:
-    """[{asin, title}] in result order: real ASINs and non-empty titles only, no
+    """[{asin, title, price, stars, ratings_total}] in result order (the figures as
+    _search_figures reads them): real ASINs and non-empty titles only, no
     sponsored result (Canopy's `sponsored` flag, or "Sponsored" opening the title),
     each ASIN once. Raises CanopyShapeError when the results list is missing."""
     node = _node(body, "amazonProductSearchResults")
@@ -362,8 +450,81 @@ def parse_search(body) -> list:
         if is_sponsored_name(title):
             continue
         seen.add(asin)
-        out.append({"asin": asin, "title": title.strip()})
+        out.append({"asin": asin, "title": title.strip(), **_search_figures(r)})
     return out
+
+
+def parse_figures(node, asin: str) -> dict:
+    """What a refresh reads from one amazonProduct object (REST or GraphQL): in_stock,
+    plus price, stars and ratings_total, each None when missing or mistyped. Lenient on
+    the figures, because a sold-out listing often has no price; strict on isInStock and
+    on the ASIN. Raises CanopyShapeError when either is wrong."""
+    if not isinstance(node, dict):
+        raise CanopyShapeError("amazonProduct is not an object")
+    if node.get("asin") not in (None, asin):
+        raise CanopyShapeError("the response is for a different ASIN")
+    in_stock = node.get("isInStock")
+    if not isinstance(in_stock, bool):
+        raise CanopyShapeError("isInStock is not a boolean")
+    return {"in_stock": in_stock, **_search_figures(node)}
+
+
+# Batched refresh over GraphQL (graphql.canopyapi.co), off unless asked for. Canopy's
+# docs do not say whether one request naming several products counts as one call or as
+# one per product, so a batch is charged one per product until a measured number
+# (probe_canopy_batch.py against the Canopy dashboard) says otherwise. Set this False
+# only on that evidence.
+GRAPHQL_CHARGE_PER_PRODUCT = True
+BATCH_MAX = 10              # products in one GraphQL request
+# Field names as in the REST product body. The docs show only title, mainImageUrl,
+# rating and price for GraphQL; the rest are unverified there until the probe runs with
+# --fields refresh.
+REFRESH_FIELDS = "asin isInStock rating ratingsTotal price { value }"
+
+
+def batch_query(count: int, fields: str = REFRESH_FIELDS) -> str:
+    """One GraphQL document asking for `count` products, aliased p0.. and passed as
+    variables $a0.. (never written into the query text)."""
+    args = ", ".join(f"$a{i}: String!" for i in range(count))
+    parts = [f"  p{i}: amazonProduct(input: {{asin: $a{i}}}) {{ {fields} }}"
+             for i in range(count)]
+    return "\n".join([f"query refresh({args}) {{", *parts, "}"])
+
+
+def batch_charge(count: int) -> int:
+    """Ledger calls charged for one GraphQL request naming `count` products."""
+    return count if GRAPHQL_CHARGE_PER_PRODUCT else 1
+
+
+PROBE_MARKER = "canopy-batch-probe.json"
+
+
+def _probe_marker(ledger: UsageLedger) -> Path:
+    return ledger.path.with_name(PROBE_MARKER)
+
+
+def record_batch_probe(ledger: UsageLedger, fields: str = REFRESH_FIELDS) -> None:
+    """Leave the marker beside the ledger that says a batch asking for `fields` was
+    answered cleanly (probe_canopy_batch.py --fields refresh, on a clean answer)."""
+    marker = _probe_marker(ledger)
+    tmp = marker.with_name(marker.name + ".tmp")
+    try:
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps({"fields": fields, "recorded_on": datetime.date.today().isoformat()}))
+        os.replace(tmp, marker)
+    except OSError as exc:
+        raise CanopyBudgetError(f"cannot record the probe ({type(exc).__name__}): "
+                                f"{marker}") from None
+
+
+def batch_probe_ok(ledger: UsageLedger) -> bool:
+    """True when the marker names exactly the REFRESH_FIELDS in use now. Missing,
+    unreadable or for other fields (the names were changed since): False."""
+    try:
+        data = json.loads(_probe_marker(ledger).read_text(encoding="utf-8"))
+        return isinstance(data, dict) and data.get("fields") == REFRESH_FIELDS
+    except (OSError, ValueError):
+        return False
 
 
 # -------------------------------------------------------------------- client
@@ -395,6 +556,22 @@ class CanopyClient:
             f"{API_ROOT}/{path}?{urllib.parse.urlencode(params)}",
             headers={"API-KEY": self._key, "Accept": "application/json",
                      "User-Agent": USER_AGENT}, method="GET")
+        return self._send(req)
+
+    def graphql(self, query: str, variables: dict, charge: int):
+        """One POST to the GraphQL endpoint, parsed; None on a 404. The ledger is
+        charged `charge` calls before sending (see GRAPHQL_CHARGE_PER_PRODUCT)."""
+        self.ledger.reserve(charge)
+        self.calls += charge
+        req = urllib.request.Request(
+            GRAPHQL_URL, data=json.dumps({"query": query, "variables": variables}).encode(),
+            headers={"API-KEY": self._key, "Accept": "application/json",
+                     "Content-Type": "application/json", "User-Agent": USER_AGENT},
+            method="POST")
+        return self._send(req)
+
+    def _send(self, req):
+        """Send one request: the body as JSON, None on a 404, CanopyError otherwise."""
         try:
             with self._open(req, timeout=TIMEOUT) as resp:
                 raw = resp.read(MAX_BODY + 1)
@@ -443,6 +620,50 @@ class CanopyClient:
             self.skipped.append(f"{asin}: {exc}")
             return None
 
+    def figures(self, asins: list, batch: bool = False, out: dict | None = None) -> dict:
+        """{asin: parse_figures dict, or why it was held} for real ASINs. One REST
+        product call each, or with `batch` one GraphQL request per BATCH_MAX. A not-found
+        or malformed product is held; a fatal error propagates. Answers land in `out` as
+        they arrive, so a caller keeps the ones paid for before a fatal error."""
+        asins = [a for a in dict.fromkeys(asins) if isinstance(a, str) and ASIN_RE.fullmatch(a)]
+        out = {} if out is None else out
+        if not batch:
+            for asin in asins:
+                body = self.get_json("product", {"asin": asin, "domain": "US"})
+                out[asin] = self._figures_from(body, asin, lambda b: _node(b, "amazonProduct"))
+            return out
+        for start in range(0, len(asins), BATCH_MAX):
+            chunk = asins[start:start + BATCH_MAX]
+            body = self.graphql(batch_query(len(chunk)),
+                                {f"a{i}": a for i, a in enumerate(chunk)},
+                                batch_charge(len(chunk)))
+            data = body.get("data") if isinstance(body, dict) else None
+            if not isinstance(data, dict):
+                errors = body.get("errors") if isinstance(body, dict) else None
+                raise CanopyError(f"Canopy GraphQL answered with no data "
+                                  f"({len(errors) if isinstance(errors, list) else 0} error(s))")
+            errors = body.get("errors")
+            if isinstance(errors, list) and errors:
+                self.skipped.append(f"GraphQL answered {len(errors)} error(s) for a batch of "
+                                    f"{len(chunk)}")
+            for i, asin in enumerate(chunk):
+                out[asin] = self._figures_from(data, asin, lambda d, k=f"p{i}": d[k])
+        return out
+
+    def _figures_from(self, body, asin: str, node_of):
+        if body is None:
+            return "not found"
+        try:
+            node = node_of(body)
+        except (KeyError, CanopyShapeError):
+            return "no product in the response"
+        if node is None:
+            return "not found"
+        try:
+            return parse_figures(node, asin)
+        except CanopyShapeError as exc:
+            return str(exc)
+
 
 # ----------------------------------------------------------------- selection
 
@@ -459,33 +680,82 @@ def screen(card: dict, strict: bool = True) -> str | None:
     return None
 
 
+# A search title whose first word is one of these (or holds a digit) does not open with
+# a brand, so it is not named as a runner-up: "6 Pack Puppy Teething Chew Toys" names
+# nothing a reader can find.
+_NOT_A_BRAND = frozenset({
+    "pet", "pets", "dog", "dogs", "cat", "cats", "puppy", "puppies", "kitten", "kittens",
+    "pack", "set", "new", "upgraded", "updated", "improved", "premium", "luxury", "large",
+    "small", "medium", "mini", "extra", "heavy", "durable", "soft", "natural", "organic",
+    "automatic", "interactive", "washable", "waterproof", "heated", "adjustable",
+    "reflective", "portable", "indestructible", "the", "a", "an"} | _GENERIC_BRANDS)
+
+
+def runner_name(title: str) -> str:
+    """A search title as a runner-up name (short_name), or "" when its first word does
+    not look like a brand."""
+    name = short_name(title)
+    first = name.split()[0] if name else ""
+    if (not first or any(ch.isdigit() for ch in first) or not first[0].isalpha()
+            or first.lower().strip(",.:-") in _NOT_A_BRAND):
+        return ""
+    return name
+
+
+def search_screen(result: dict, query: str) -> str | None:
+    """None when a search result may be looked up as a pick, else why not: the review
+    screen on the result's own rating and review count, a price, and the topic's key
+    terms in its title. A figure the result does not carry fails (closed)."""
+    if result["stars"] is None:
+        return "no rating in the search result"
+    if result["stars"] < MIN_STARS:
+        return f"rating {result['stars']} is under {MIN_STARS}"
+    if result["ratings_total"] is None or result["ratings_total"] < MIN_RATINGS:
+        return f"fewer than {MIN_RATINGS} ratings"
+    if result["price"] is None:
+        return "no price in the search result"
+    return fit_problem(query, result["title"])
+
+
+MAX_HELD_LOGGED = 5         # search results named in the run log as held, per query
+
+
 def find_product(client: CanopyClient, query: str, exclude=frozenset()) -> dict | None:
-    """Search `query`, then look up results in order (at most MAX_LOOKUPS calls). The
-    first card that passes screen() and fit_problem() is the pick. The next such cards
-    from other brands, up to RUNNER_UPS, are its `runners_up`, named brand plus product
-    form from their own bodies. ASINs in `exclude` are skipped without a call. None when
-    nothing passes."""
-    pick, runners, brands, lookups = None, [], set(), 0
+    """Search `query` (1 call) and screen every result from the search's own fields
+    (search_screen), so no call is spent on a result that cannot win. Then look up the
+    first that passes, for the fields search does not return: stock, brand, barcode and
+    the full-size image. Sold out or unreadable moves to the next, at most MAX_LOOKUPS
+    lookups. A typical topic costs 2 calls. `runners_up` are the next passing results
+    from other brands, named from their search titles (runner_name), with no call.
+    ASINs in `exclude` are skipped. None when nothing passes."""
+    passing, held = [], []
     for r in client.search(query):
         if r["asin"] in exclude:
             continue
-        if lookups == MAX_LOOKUPS or (pick and len(runners) == RUNNER_UPS):
-            break
-        lookups += 1
+        why = search_screen(r, query)
+        if why:
+            held.append(f"{r['asin']}: {why}")
+        else:
+            passing.append(r)
+    client.skipped += held[:MAX_HELD_LOGGED]
+    if len(held) > MAX_HELD_LOGGED:
+        client.skipped.append(f"{len(held) - MAX_HELD_LOGGED} more search result(s) for "
+                              f"{(query or '')[:40]!r} held by the same screens")
+    pick = None
+    for i, r in enumerate(passing[:MAX_LOOKUPS]):
         card = client.product(r["asin"])
         if card is None:
             continue
-        why = screen(card) or fit_problem(query, card)
-        if why:
+        if why := screen(card):
             client.skipped.append(f"{r['asin']}: {why}")
             continue
-        brand = (card["brand"] or card["name"].split()[0]).lower()
-        if pick is None:
-            pick, brands = card, {brand}
-        elif brand not in brands:
-            brands.add(brand)
-            runners.append(card["runner_name"])
-    return {**pick, "runners_up": "; ".join(runners)} if pick else None
+        pick, rest = card, passing[i + 1:]
+        break
+    if pick is None:
+        return None
+    runners = pick_runners_up(pick["brand"] or pick["runner_name"], [r["title"] for r in rest],
+                              shorten=runner_name, limit=RUNNER_UPS)
+    return {**pick, "runners_up": "; ".join(runners)}
 
 
 def lookup(client: CanopyClient, query: str, asin=None, exclude=frozenset()) -> dict | None:

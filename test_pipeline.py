@@ -14321,7 +14321,7 @@ class TestRefillCli(unittest.TestCase):
         self.assertEqual(rc, 0, out)
 
     def search_hits(self, *pairs):
-        return canopy_search_body([{"asin": a, "title": t} for a, t in pairs])
+        return canopy_search_body([canopy_hit(a, t) for a, t in pairs])
 
     def test_canopy_is_the_default_amazon_source_and_browser_the_alternative(self):
         parser = self.cli.build_parser()
@@ -14336,17 +14336,15 @@ class TestRefillCli(unittest.TestCase):
         self.seed_topics(self.topic())
         http, ledger = self.canopy_http(
             self.search_hits(("B0AAAAAAA1", "Acme Widget for Dogs"),
-                             ("B0AAAAAAA2", "Zeta Widget Set")),
-            canopy_product_body(title="Acme Widget for Dogs, Medium"),
-            canopy_product_body(title="Zeta Widget Set for Dogs, Blue", brand="Zeta"))
+                             ("B0AAAAAAA2", "Zeta Widget Set for Dogs, Blue")),
+            canopy_product_body(title="Acme Widget for Dogs, Medium"))
         rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
         self.assertEqual(rc, 0, out)
         self.assertIn("filled 1, dropped 0", out)
-        self.assertIn("canopy calls this run: 3", out)
+        self.assertIn("canopy calls this run: 2", out)
         self.assertEqual([r.full_url for r in http.requests], [
             "https://rest.canopyapi.co/api/amazon/search?searchTerm=widget+for+dogs&domain=US",
-            "https://rest.canopyapi.co/api/amazon/product?asin=B0AAAAAAA1&domain=US",
-            "https://rest.canopyapi.co/api/amazon/product?asin=B0AAAAAAA2&domain=US"])
+            "https://rest.canopyapi.co/api/amazon/product?asin=B0AAAAAAA1&domain=US"])
         e = json.loads(self.head.read_text(encoding="utf-8"))[2]
         self.assertEqual((e["asin"], e["name"], e["price"], e["stars"], e["image"]),
                          ("B0AAAAAAA1", "Acme Widget for Dogs", "24.99", 4.6,
@@ -14356,7 +14354,7 @@ class TestRefillCli(unittest.TestCase):
         self.assertEqual(e["runners_up"], "Zeta Widget Set for Dogs")
         self.assertRegex(e["pulled_on"], r"^\d{4}-\d{2}-\d{2}$")
         self.assertIsNone(e["chewy_url"])
-        self.assertEqual(json.loads(ledger.read_text())["count"], 3)
+        self.assertEqual(json.loads(ledger.read_text())["count"], 2)
         rc, out = self.run_cli("check", "--base", str(self.base))
         self.assertEqual(rc, 0, out)
 
@@ -14392,7 +14390,7 @@ class TestRefillCli(unittest.TestCase):
 
     def test_a_candidate_that_fails_the_screen_drops_the_topic_with_a_reason(self):
         self.seed_topics(self.topic())
-        self.canopy_http(self.search_hits(("B0AAAAAAA1", "Acme Widget")),
+        self.canopy_http(self.search_hits(("B0AAAAAAA1", "Acme Widget for Dogs")),
                          canopy_product_body(rating=3.5))
         result = self.base.parent / "result.json"
         rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base),
@@ -14407,9 +14405,10 @@ class TestRefillCli(unittest.TestCase):
                          self.topic(topic="best-other-widget", keyword="other widget for pets",
                                     amazon_search_query="other widget"))
         http, _ = self.canopy_http(
-            self.search_hits(("B0QUEUED00", "Queued Widget"), ("B0AAAAAAA1", "Acme Widget")),
+            self.search_hits(("B0QUEUED00", "Queued Widget for Dogs"),
+                             ("B0AAAAAAA1", "Acme Widget for Dogs")),
             canopy_product_body(),
-            self.search_hits(("B0AAAAAAA1", "Acme Widget"), ("B0AAAAAAA2", "Zeta Widget")),
+            self.search_hits(("B0AAAAAAA1", "Acme Other Widget"), ("B0AAAAAAA2", "Zeta Other Widget")),
             canopy_product_body(title="Zeta Other Widget Medium", brand="Zeta"))
         rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
         self.assertEqual(rc, 0, out)
@@ -14420,14 +14419,13 @@ class TestRefillCli(unittest.TestCase):
     def test_a_search_over_real_long_titles_fills_instead_of_dropping_on_runners_up(self):
         # The 12-07 live test: both searched topics were dropped with "runners_up is
         # too long" because the two other titles were joined whole.
-        self.seed_topics(self.topic())
+        # Runner-ups come from the search titles (no lookup since 12-07); the one title
+        # that never says puppy fails the fit screen and is not named.
+        self.seed_topics(self.topic(amazon_search_query="puppy teething"))
         self.canopy_http(
-            self.search_hits(("B0AAAAAAA1", "Acme Widget for Dogs"),
-                             ("B0AAAAAAA2", LONG_TITLE_XIUGOAL), ("B0AAAAAAA3", LONG_TITLE_NBONE),
-                             ("B0AAAAAAA4", INCH_TITLE)),
-            canopy_product_body(title=LONG_TITLE_BEIKER, brand="Beiker"),
-            canopy_product_body(title=LONG_TITLE_XIUGOAL, brand="XIUGOAL"),
-            canopy_product_body(title=LONG_TITLE_NBONE, brand="N-Bone"))
+            self.search_hits(("B0AAAAAAA1", LONG_TITLE_BEIKER), ("B0AAAAAAA4", INCH_TITLE),
+                             ("B0AAAAAAA2", LONG_TITLE_XIUGOAL), ("B0AAAAAAA3", LONG_TITLE_NBONE)),
+            canopy_product_body(title=LONG_TITLE_BEIKER, brand="Beiker"))
         rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
         self.assertEqual(rc, 0, out)
         self.assertIn("filled 1, dropped 0", out)
@@ -14500,7 +14498,7 @@ class TestRefillCli(unittest.TestCase):
         self.seed_topics(self.topic(),
                          self.topic(topic="best-other-widget", keyword="other widget for pets",
                                     amazon_search_query="other widget"))
-        self.canopy_http(self.search_hits(("B0AAAAAAA1", "Acme Widget")),
+        self.canopy_http(self.search_hits(("B0AAAAAAA1", "Acme Widget for Dogs")),
                          canopy_product_body(), 429)     # topic 1 fills, topic 2's search 429s
         before = self.head.read_bytes()
         rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
@@ -14523,7 +14521,7 @@ class TestRefillCli(unittest.TestCase):
 
     def test_the_monthly_quota_aborts_before_the_call_that_would_exceed_it(self):
         self.seed_topics(self.topic())
-        http, ledger = self.canopy_http(self.search_hits(("B0AAAAAAA1", "Acme Widget")),
+        http, ledger = self.canopy_http(self.search_hits(("B0AAAAAAA1", "Acme Widget for Dogs")),
                                         canopy_product_body(), quota=1)
         before = self.head.read_bytes()
         rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
@@ -17865,6 +17863,16 @@ def canopy_search_body(results):
         "results": results, "pageInfo": {"hasNextPage": False}}}}
 
 
+def canopy_hit(asin, title, **over):
+    """One organic search result, with the figures a real one carries (the 12-07
+    capture: price, rating, ratingsTotal, a thumbnail, sponsored)."""
+    hit = {"asin": asin, "title": title, "sponsored": False, "rating": 4.6,
+           "ratingsTotal": 1234, "mainImageUrl": "https://m.media-amazon.com/images/I/x._AC_UL320_.jpg",
+           "price": {"symbol": "$", "value": 24.99, "currency": "USD", "display": "$24.99"}}
+    hit.update(over)
+    return hit
+
+
 class RaisesOnRead:
     """A scripted step: the request is answered, then reading the body fails."""
 
@@ -17919,9 +17927,7 @@ class TestCanopyParsers(unittest.TestCase):
             "image": CANOPY_GOOD_IMAGE, "price": "24.99", "stars": 4.6,
             "ratings_total": 1234, "in_stock": True, "upc": None,
             "brand": "Acme", "title": "Acme Widget for Dogs, Medium",
-            "runner_name": "Acme Widget for Dogs",
-            "fit_text": "acme widget for dogs, medium sturdy widget for every dog "
-                        "pet supplies dogs"})
+            "runner_name": "Acme Widget for Dogs"})
     def test_a_data_wrapper_is_accepted_too(self):
         import canopy_source as cs
         wrapped = {"data": canopy_product_body()}
@@ -18011,10 +18017,22 @@ class TestCanopyParsers(unittest.TestCase):
             {"asin": "B0AAAAAAA6", "title": "Paid Placement Widget", "sponsored": True},
             {"asin": "B0AAAAAAA7", "title": "Organic Widget", "sponsored": False},
             {"asin": "B0AAAAAAA1", "title": "First Widget Thing again"}])
+        none = {"price": None, "stars": None, "ratings_total": None}
         self.assertEqual(cs.parse_search(body), [
-            {"asin": "B0AAAAAAA1", "title": "First Widget Thing"},
-            {"asin": "B0AAAAAAA5", "title": "Fifth Widget Thing"},
-            {"asin": "B0AAAAAAA7", "title": "Organic Widget"}])
+            {"asin": "B0AAAAAAA1", "title": "First Widget Thing", **none},
+            {"asin": "B0AAAAAAA5", "title": "Fifth Widget Thing", **none},
+            {"asin": "B0AAAAAAA7", "title": "Organic Widget", **none}])
+
+    def test_search_results_carry_their_price_rating_and_review_count(self):
+        import canopy_source as cs
+        body = canopy_search_body([canopy_hit("B0AAAAAAA1", "Acme Widget"),
+                                   canopy_hit("B0AAAAAAA2", "Beta Widget", rating=4,
+                                              ratingsTotal=0, price={"value": 19.999})])
+        self.assertEqual(cs.parse_search(body), [
+            {"asin": "B0AAAAAAA1", "title": "Acme Widget", "price": "24.99", "stars": 4.6,
+             "ratings_total": 1234},
+            {"asin": "B0AAAAAAA2", "title": "Beta Widget", "price": "20.00", "stars": 4,
+             "ratings_total": 0}])
 
     def test_search_shape_errors(self):
         import canopy_source as cs
@@ -18389,66 +18407,75 @@ class TestCanopyNames(unittest.TestCase):
 
 
 class TestCanopyFit(unittest.TestCase):
-    """fit_problem: the topic's key terms must show up in the product's own text."""
-
-    def card(self, **over):
-        import canopy_source as cs
-        return cs.parse_product(canopy_product_body(**over), "B0ABCD1234")
+    """fit_problem: the topic's key terms must show up in the search result's title."""
 
     def test_a_collar_that_never_says_breakaway_does_not_fit_a_breakaway_topic(self):
         import canopy_source as cs
-        card = self.card(
-            title="Reflective Cat Collar with Bell, Set of 6", brand="Bemix Pets",
-            featureBullets=["Six reflective cat collars in different colors",
-                            "Soft nylon, adjustable, with a safety bell"],
-            itemHighlights="", categories=[{"name": "Pet Supplies"}, {"name": "Cats"},
-                                           {"name": "Collars, Harnesses & Leashes"}])
-        self.assertEqual(cs.fit_problem("breakaway cat collar with bell", card),
+        self.assertEqual(cs.fit_problem("breakaway cat collar with bell",
+                                        "Reflective Cat Collar with Bell, Set of 6"),
                          "does not mention breakaway")
 
-    def test_the_term_in_a_feature_bullet_or_the_highlights_or_the_title_counts(self):
+    def test_the_term_anywhere_in_the_title_counts(self):
         import canopy_source as cs
-        base = dict(title="Reflective Cat Collar with Bell", brand="Bemix Pets",
-                    featureBullets=[], itemHighlights="", categories=[{"name": "Cats"},
-                                                                       {"name": "Collars"}])
-        for place, over in (("bullet", {"featureBullets": ["Breakaway Safety Buckle: releases"]}),
-                            ("highlights", {"itemHighlights": "Breakaway buckle, reflective"}),
-                            ("title", {"title": "Reflective Breakaway Cat Collar with Bell"})):
-            with self.subTest(place=place):
-                self.assertIsNone(cs.fit_problem("breakaway cat collar with bell",
-                                                 self.card(**{**base, **over})))
+        for title in ("Reflective Breakaway Cat Collar with Bell",
+                      "Cat Collar with Bell, Reflective, Breakaway Safety Buckle"):
+            with self.subTest(title=title):
+                self.assertIsNone(cs.fit_problem("breakaway cat collar with bell", title))
 
     def test_plurals_stop_words_case_and_hyphens_fold_away(self):
         import canopy_source as cs
-        card = self.card(title="Heated Cat Water Bowl Outdoor", brand="NAMSAN", featureBullets=[],
-                         categories=[{"name": "Pet Supplies"}, {"name": "Bowls & Dishes"}])
+        title = "NAMSAN Heated Cat Water Bowl Outdoor"
         for query in ("heated water bowl for outdoor cats", "Heated Water Bowls, Outdoor Cat",
-                      "the best heated cat bowl with water", "pet bowl"):
+                      "the best heated cat bowl with water", "cat bowl"):
             with self.subTest(query=query):
-                self.assertIsNone(cs.fit_problem(query, card))
-        card = self.card(title="Freeze-Dried Chicken Treats", brand="Acme", featureBullets=[],
-                         categories=[])
-        self.assertIsNone(cs.fit_problem("freeze dried treat", card))
-        self.assertEqual(cs.fit_problem("freeze dried salmon treats", card),
+                self.assertIsNone(cs.fit_problem(query, title))
+        title = "Acme Freeze-Dried Chicken Treats"
+        self.assertIsNone(cs.fit_problem("freeze dried treat", title))
+        self.assertEqual(cs.fit_problem("freeze dried salmon treats", title),
                          "does not mention salmon")
-        glass = self.card(title="Glass Bowl", brand="Acme", featureBullets=[], categories=[])
-        self.assertIsNone(cs.fit_problem("glass bowls", glass))      # 'glass' keeps its s
-        boxes = self.card(title="Litter Box", brand="Acme", featureBullets=[], categories=[])
-        self.assertIsNone(cs.fit_problem("litter boxes", boxes))
+        self.assertIsNone(cs.fit_problem("glass bowls", "Acme Glass Bowl"))   # 'glass' keeps its s
+        self.assertIsNone(cs.fit_problem("litter boxes", "Acme Litter Box"))
+
+    def test_singular_and_plural_fold_to_one_stem(self):
+        # 12-07 live run: "puppies" stemmed to "puppie" while "puppy" stayed "puppy", so
+        # every puppy crate pad was held and a pee pad that said "puppies" won.
+        import canopy_source as cs
+        for one, many in (("puppy", "puppies"), ("kitty", "kitties"), ("cookie", "cookies"),
+                          ("collie", "collies"), ("box", "boxes"), ("brush", "brushes"),
+                          ("bench", "benches"), ("glass", "glasses"), ("size", "sizes"),
+                          ("leash", "leashes"), ("crate", "crates"), ("shoe", "shoes"),
+                          ("pad", "pads"), ("toy", "toys"), ("harness", "harnesses"),
+                          ("apartment", "apartments"), ("treat", "treats"), ("fly", "flies")):
+            with self.subTest(one=one, many=many):
+                self.assertEqual(cs._stem(one), cs._stem(many))
+        for a, b in (("glass", "gla"), ("pup", "puppy"), ("cat", "cut"), ("toy", "to"),
+                     ("car", "care"), ("tub", "tube"), ("cut", "cute"), ("bow", "bowl")):
+            with self.subTest(a=a, b=b):
+                self.assertNotEqual(cs._stem(a), cs._stem(b))
+
+    def test_the_12_07_seed_queries_fit_singular_and_plural_titles(self):
+        # The four seed queries of the 12-07 live run (_data/publish_plan.json). The titles
+        # are written for the test: no real body was kept for those ASINs.
+        import canopy_source as cs
+        for query, title in (
+                ("washable crate pad for puppies", "Acme Washable Dog Crate Pad for Puppy"),
+                ("washable crate pad for puppies", "Acme Washable Crate Pads for Puppies"),
+                ("heated water bowl for outdoor cats", "Acme Heated Cat Water Bowls Outdoor"),
+                ("breakaway cat collar with bell", "Acme Breakaway Cat Collars with Bells"),
+                ("cat tree for small apartments", "Acme Small Cat Tree for Apartment")):
+            with self.subTest(query=query, title=title):
+                self.assertIsNone(cs.fit_problem(query, title))
+        self.assertEqual(cs.fit_problem("washable crate pad for puppies",
+                                        "Acme Washable Pee Pads"),
+                         "does not mention crate, puppies")
 
     def test_every_missing_term_is_named_and_an_empty_query_never_blocks(self):
         import canopy_source as cs
-        card = self.card(title="Acme Widget", brand="Acme", featureBullets=[], categories=[])
-        self.assertEqual(cs.fit_problem("blue fluffy widget", card),
+        self.assertEqual(cs.fit_problem("blue fluffy widget", "Acme Widget"),
                          "does not mention blue, fluffy")
         for query in ("", "for the", None):
-            self.assertIsNone(cs.fit_problem(query, card))
-
-    def test_the_brand_store_line_is_not_text_a_term_can_hide_in(self):
-        import canopy_source as cs
-        card = self.card(title="Acme Gadget", brand="Acme", subtitle="Visit the Breakaway Store",
-                         featureBullets=[], categories=[])
-        self.assertEqual(cs.fit_problem("breakaway gadget", card), "does not mention breakaway")
+            self.assertIsNone(cs.fit_problem(query, "Acme Widget"))
+        self.assertEqual(cs.fit_problem("blue widget", None), "does not mention blue, widget")
 
 
 class TestCanopyRealOpener(unittest.TestCase):
@@ -18467,6 +18494,11 @@ class TestCanopyRealOpener(unittest.TestCase):
 
             def do_GET(self):
                 Handler.seen.append((self.path, self.headers.get("API-KEY")))
+                handler_body(self)
+
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                Handler.seen.append((self.path, self.headers.get("API-KEY"), body))
                 handler_body(self)
 
             def log_message(self, *a):
@@ -18519,6 +18551,28 @@ class TestCanopyRealOpener(unittest.TestCase):
         self.assertEqual(len(origin_handler.seen), 1)
         self.assertEqual(target_handler.seen, [], "the redirect was followed")
 
+    def test_a_graphql_batch_goes_through_the_same_no_redirect_opener(self):
+        # A 307 keeps the method and the body: followed, it would re-send the key and the
+        # query to wherever it points.
+        import canopy_source as cs
+        target, target_handler = self.stub(lambda h: (h.send_response(200), h.end_headers()))
+
+        def redirect(h):
+            h.send_response(307)
+            h.send_header("Location", f"http://127.0.0.1:{target.server_address[1]}/steal")
+            h.send_header("Content-Length", "0")
+            h.end_headers()
+        origin, origin_handler = self.stub(redirect)
+        client = self.client_for(origin)
+        with patch.object(cs, "GRAPHQL_URL", f"http://127.0.0.1:{origin.server_address[1]}/"):
+            with self.assertRaises(cs.CanopyError) as ctx:
+                client.figures(["B0AAAAAAA1", "B0AAAAAAA2"], batch=True)
+        self.assertIn("HTTP 307", str(ctx.exception))
+        (path, key, body), = origin_handler.seen
+        self.assertEqual((path, key), ("/", self.KEY))
+        self.assertEqual(json.loads(body)["variables"], {"a0": "B0AAAAAAA1", "a1": "B0AAAAAAA2"})
+        self.assertEqual(target_handler.seen, [], "the redirect was followed")
+
     def test_a_server_that_drops_the_body_short_is_fatal(self):
         import canopy_source as cs
 
@@ -18561,10 +18615,17 @@ class TestAmazonCommon(unittest.TestCase):
 
 
 class TestCanopyFindProduct(unittest.TestCase):
-    def search_results(self, *pairs):
-        return canopy_search_body([{"asin": a, "title": t} for a, t in pairs])
+    """find_product screens search results on their own fields and spends a product
+    lookup only on the result it picks: a typical topic costs 2 calls (it cost 1 + 4 or
+    1 + 5 before 12-07, when every candidate and runner-up was looked up)."""
 
-    def run_find(self, script, query="widget for dogs", exclude=()):
+    QUERY = "widget for dogs"
+
+    def search_results(self, *hits):
+        return canopy_search_body([canopy_hit(h[0], h[1], **(h[2] if len(h) > 2 else {}))
+                                   for h in hits])
+
+    def run_find(self, script, query=QUERY, exclude=()):
         import datetime
         import canopy_source as cs
         http = FakeCanopyHTTP(*script)
@@ -18575,85 +18636,149 @@ class TestCanopyFindProduct(unittest.TestCase):
         c = cs.CanopyClient(api_key="k", ledger=ledger, opener=http)
         return cs.find_product(c, query, exclude=set(exclude)), c, http
 
-    def test_takes_the_first_candidate_that_passes_the_screen_then_other_brand_runners_up(self):
+    def test_a_topic_costs_one_search_and_one_lookup_with_runner_ups_from_the_search(self):
         found, c, http = self.run_find([
-            self.search_results(("B0AAAAAAA1", "Acme Widget"), ("B0AAAAAAA2", "Zeta Widget"),
-                                ("B0AAAAAAA3", "Acme Widget Pro"), ("B0AAAAAAA4", "Yoyo Widget"),
-                                ("B0AAAAAAA5", "Xeno Widget"), ("B0AAAAAAA6", "Wex Widget")),
-            canopy_product_body(rating=3.9),                                 # 1: too low
-            canopy_product_body(title="Zeta Widget Medium", brand="Zeta"),   # 2: the pick
-            canopy_product_body(title="Acme Widget Pro, Large", brand="Acme"),     # 3: runner-up
-            canopy_product_body(title="Yoyo Widget Mini, Blue", brand="Yoyo"),   # 4: runner-up
-        ])
-        self.assertEqual(found["asin"], "B0AAAAAAA2")
-        self.assertEqual(found["name"], "Zeta Widget Medium")
-        self.assertEqual(c.calls, 1 + 4)         # the search, then four lookups; two runners stop it
-        self.assertEqual(found["runners_up"], "Acme Widget Pro; Yoyo Widget Mini")
-        self.assertEqual(c.skipped, ["B0AAAAAAA1: rating 3.9 is under 4.0"])
+            self.search_results(("B0AAAAAAA1", "Acme Widget for Dogs"),
+                                ("B0AAAAAAA2", "Zeta Widget for Dogs, Large"),
+                                ("B0AAAAAAA3", "Yoyo Widget for Dogs - Blue"),
+                                ("B0AAAAAAA4", "Xeno Widget for Dogs")),
+            canopy_product_body()])
+        self.assertEqual(c.calls, 2)
+        self.assertEqual([r.full_url.split("?")[0].rsplit("/", 1)[1] for r in http.requests],
+                         ["search", "product"])
+        self.assertIn("asin=B0AAAAAAA1", http.requests[1].full_url)
+        self.assertEqual(found["asin"], "B0AAAAAAA1")
+        self.assertEqual(found["image"], CANOPY_GOOD_IMAGE)       # the body's, not the thumbnail
+        self.assertEqual(found["runners_up"], "Zeta Widget for Dogs; Yoyo Widget for Dogs")
+        self.assertEqual(c.skipped, [])
 
-    def test_runner_ups_are_other_brands_that_pass_the_same_screens(self):
+    def test_results_that_fail_the_screens_cost_no_lookup(self):
+        found, c, http = self.run_find([
+            self.search_results(
+                ("B0AAAAAAA1", "Acme Widget for Dogs", {"rating": 3.9}),
+                ("B0AAAAAAA2", "Beta Widget for Dogs", {"ratingsTotal": 99}),
+                ("B0AAAAAAA3", "Gamma Widget for Dogs", {"rating": None}),
+                ("B0AAAAAAA4", "Delta Widget for Dogs", {"ratingsTotal": None}),
+                ("B0AAAAAAA5", "Eps Widget for Dogs", {"price": None}),
+                ("B0AAAAAAA6", "Zeta Gadget for Dogs"),
+                ("B0AAAAAAA7", "Omega Widget for Dogs")),
+            canopy_product_body(asin="B0AAAAAAA7")])
+        self.assertEqual(found["asin"], "B0AAAAAAA7")
+        self.assertEqual(c.calls, 2)
+        self.assertEqual(c.skipped, [
+            "B0AAAAAAA1: rating 3.9 is under 4.0", "B0AAAAAAA2: fewer than 100 ratings",
+            "B0AAAAAAA3: no rating in the search result", "B0AAAAAAA4: fewer than 100 ratings",
+            "B0AAAAAAA5: no price in the search result",
+            "1 more search result(s) for 'widget for dogs' held by the same screens"])
+
+    def test_mistyped_search_figures_fail_closed(self):
+        for over in ({"rating": "4.6"}, {"rating": True}, {"rating": 5.5},
+                     {"ratingsTotal": "1234"}, {"ratingsTotal": True}, {"ratingsTotal": -1},
+                     {"price": {"value": "24.99"}}, {"price": {"value": 0}}, {"price": 24.99},
+                     {"price": {"display": "$24.99"}}):
+            with self.subTest(over=over):
+                hit = canopy_hit("B0AAAAAAA1", "Acme Widget for Dogs")
+                hit.update(over)
+                found, c, _ = self.run_find([canopy_search_body([hit])])
+                self.assertIsNone(found)
+                self.assertEqual(c.calls, 1)
+
+    def test_the_fit_screen_reads_the_search_title(self):
         found, c, _ = self.run_find([
-            self.search_results(*[(f"B0AAAAAAA{i}", f"Brand{i} Widget") for i in range(1, 7)]),
-            canopy_product_body(brand="Acme"),                            # pick
-            canopy_product_body(brand="acme", title="Acme Widget Two"),   # same brand: skipped
-            canopy_product_body(brand="Beta", title="Beta Widget", isInStock=False),   # out
-            canopy_product_body(brand="Gamma", title="Gamma Widget One"),  # runner-up 1
-            canopy_product_body(brand="Delta", title="Delta Widget One"),  # runner-up 2 (5th lookup)
-        ])
-        self.assertEqual(found["runners_up"], "Gamma Widget One; Delta Widget One")
-        self.assertEqual(c.calls, 1 + 5)
+            self.search_results(("B0AAAAAAA1", "Acme Gadget for Cats"),
+                                ("B0AAAAAAA2", "Zeta Widget for Puppies and Dogs")),
+            canopy_product_body(asin="B0AAAAAAA2", title="Zeta Widget", brand="Zeta")],
+            query="widget for puppy dogs")
+        self.assertEqual(found["asin"], "B0AAAAAAA2")
+        self.assertEqual(c.calls, 2)
+        self.assertEqual(c.skipped, ["B0AAAAAAA1: does not mention widget, puppy, dogs"])
+
+    def test_a_sold_out_or_unreadable_pick_moves_to_the_next_result(self):
+        found, c, _ = self.run_find([
+            self.search_results(("B0AAAAAAA1", "Acme Widget for Dogs"),
+                                ("B0AAAAAAA2", "Beta Widget for Dogs"),
+                                ("B0AAAAAAA3", "Gamma Widget for Dogs"),
+                                ("B0AAAAAAA4", "Delta Widget for Dogs")),
+            canopy_product_body(isInStock=False), 404,
+            canopy_product_body(title="Gamma Widget for Dogs", brand="Gamma")])
+        self.assertEqual(found["asin"], "B0AAAAAAA3")
+        self.assertEqual(c.calls, 4)
+        self.assertEqual(c.skipped, ["B0AAAAAAA1: out of stock"])
+        # only results after the pick are runner-ups; the sold-out one ahead is not
+        self.assertEqual(found["runners_up"], "Delta Widget for Dogs")
+
+    def test_the_lookup_body_is_screened_again(self):
+        found, c, _ = self.run_find([
+            self.search_results(("B0AAAAAAA1", "Acme Widget for Dogs")),
+            canopy_product_body(rating=3.5)])
+        self.assertIsNone(found)
+        self.assertEqual(c.skipped, ["B0AAAAAAA1: rating 3.5 is under 4.0"])
+
+    def test_at_most_three_product_lookups_per_query(self):
+        found, c, _ = self.run_find([
+            self.search_results(*[(f"B0AAAAAAA{i}", f"Brand{i} Widget for Dogs")
+                                  for i in range(1, 9)]),
+            *[canopy_product_body(isInStock=False)] * 3])
+        self.assertIsNone(found)
+        self.assertEqual(c.calls, 1 + 3)
+
+    def test_runner_ups_are_other_brands_whose_titles_open_with_a_brand(self):
+        found, c, _ = self.run_find([
+            self.search_results(("B0AAAAAAA1", "Acme Widget for Dogs"),
+                                ("B0AAAAAAA2", "ACME Widget for Dogs Two"),      # pick's brand
+                                ("B0AAAAAAA3", "6 Pack Widget for Dogs"),         # no brand
+                                ("B0AAAAAAA4", "Upgraded Widget for Dogs"),       # no brand
+                                ("B0AAAAAAA5", "Beta Widget for Cats"),           # fails fit
+                                ("B0AAAAAAA6", "Gamma Widget for Dogs", {"rating": 3.0}),
+                                ("B0AAAAAAA7", "Delta Widget for Dogs, Blue"),
+                                ("B0AAAAAAA8", "Delta Widget for Dogs, Red"),     # Delta again
+                                ("B0AAAAAAA9", "Kappa Widget for Dogs")),
+            canopy_product_body()])
+        self.assertEqual(found["runners_up"], "Delta Widget for Dogs; Kappa Widget for Dogs")
+        self.assertEqual(c.calls, 2)
+
+    def test_the_picks_brand_from_its_body_rules_out_its_own_runner_ups(self):
+        # The pick's title opens "6 Pack", its body says CGBD; a CGBD title is no runner-up.
+        found, _, _ = self.run_find([
+            self.search_results(("B0AAAAAAA1", "6 Pack Widget for Dogs"),
+                                ("B0AAAAAAA2", "CGBD Widget for Dogs Large"),
+                                ("B0AAAAAAA3", "Zeta Widget for Dogs")),
+            canopy_product_body(title="6 Pack Widget for Dogs", brand="CGBD")])
+        self.assertEqual(found["runners_up"], "Zeta Widget for Dogs")
+
+    def test_runner_name_keeps_brand_led_titles_only(self):
+        import canopy_source as cs
+        self.assertEqual(cs.runner_name(LONG_TITLE_NBONE), "N-Bone Puppy Teething Sticks")
+        self.assertEqual(cs.runner_name("Nylabone Puppy Pacifier Chew Toy"),
+                         "Nylabone Puppy Pacifier Chew Toy")
+        for title in ("6 Pack Puppy Teething Chew Toys, Soft", "20 Pack Luxury Puppy Toys",
+                      "Dog Crate Pad, Washable", "Upgraded Cat Tree", "2-Pack Dog Bowls",
+                      "Generic Dog Bed", "", "  ", "(New) Dog Bed"):
+            with self.subTest(title=title):
+                self.assertEqual(cs.runner_name(title), "")
 
     def test_a_pick_with_no_other_brand_candidate_has_empty_runners_up(self):
         found, _, _ = self.run_find([
-            self.search_results(("B0AAAAAAA1", "Acme Widget"), ("B0AAAAAAA2", "Acme Widget Two")),
-            canopy_product_body(), canopy_product_body(title="Acme Widget Two")])
+            self.search_results(("B0AAAAAAA1", "Acme Widget for Dogs"),
+                                ("B0AAAAAAA2", "Acme Widget for Dogs Two")),
+            canopy_product_body()])
         self.assertEqual(found["runners_up"], "")
-
-    def test_the_candidate_must_mention_the_topics_key_terms(self):
-        # A pick for 'widget for dogs' that never says widget is skipped, however well it
-        # rates; the next one that does is taken.
-        found, c, _ = self.run_find([
-            self.search_results(("B0AAAAAAA1", "Acme Gadget"), ("B0AAAAAAA2", "Zeta Widget")),
-            canopy_product_body(title="Acme Gadget for Cats", featureBullets=["A gadget"],
-                                categories=[]),
-            canopy_product_body(title="Zeta Widget", brand="Zeta"),
-            ])
-        self.assertEqual(found["asin"], "B0AAAAAAA2")
-        self.assertEqual(c.skipped, ["B0AAAAAAA1: does not mention widget, dog"])
-    def test_screens_out_of_stock_few_reviews_and_missing_review_counts(self):
-        for over in ({"isInStock": False}, {"ratingsTotal": 99}, {"ratingsTotal": None},
-                     {"rating": 3.99}):
-            with self.subTest(over=over):
-                found, c, _ = self.run_find([
-                    self.search_results(("B0AAAAAAA1", "Acme Widget")),
-                    canopy_product_body(**over)])
-                self.assertIsNone(found)
 
     def test_boundaries_pass(self):
         found, _, _ = self.run_find([
-            self.search_results(("B0AAAAAAA1", "Acme Widget")),
+            self.search_results(("B0AAAAAAA1", "Acme Widget for Dogs",
+                                 {"rating": 4.0, "ratingsTotal": 100})),
             canopy_product_body(rating=4.0, ratingsTotal=100)])
         self.assertEqual(found["asin"], "B0AAAAAAA1")
 
-    def test_at_most_five_product_lookups_per_query(self):
-        found, c, http = self.run_find([
-            self.search_results(*[(f"B0AAAAAAA{i}", f"Brand{i} Widget") for i in range(1, 9)]),
-            *[canopy_product_body(rating=3.0)] * 5])
-        self.assertIsNone(found)
-        self.assertEqual(c.calls, 1 + 5)
     def test_excluded_asins_are_skipped_without_a_call(self):
-        found, c, _ = self.run_find([
-            self.search_results(("B0AAAAAAA1", "Acme Widget"), ("B0AAAAAAA2", "Zeta Widget")),
-            canopy_product_body()], exclude={"B0AAAAAAA1"})
+        found, c, http = self.run_find([
+            self.search_results(("B0AAAAAAA1", "Acme Widget for Dogs"),
+                                ("B0AAAAAAA2", "Zeta Widget for Dogs")),
+            canopy_product_body(asin="B0AAAAAAA2")], exclude={"B0AAAAAAA1"})
         self.assertEqual(found["asin"], "B0AAAAAAA2")
         self.assertEqual(c.calls, 2)
-
-    def test_a_not_found_or_malformed_candidate_moves_on(self):
-        found, c, _ = self.run_find([
-            self.search_results(("B0AAAAAAA1", "Acme Widget"), ("B0AAAAAAA2", "Zeta Widget"),
-                                ("B0AAAAAAA3", "Yoyo Widget")),
-            404, {"weird": 1}, canopy_product_body()])
-        self.assertEqual(found["asin"], "B0AAAAAAA3")
+        self.assertIn("asin=B0AAAAAAA2", http.requests[1].full_url)
 
     def test_no_results_costs_one_call_and_finds_nothing(self):
         found, c, _ = self.run_find([canopy_search_body([])])
@@ -18663,7 +18788,7 @@ class TestCanopyFindProduct(unittest.TestCase):
     def test_a_fatal_status_mid_run_propagates(self):
         import canopy_source as cs
         with self.assertRaises(cs.CanopyQuotaError):
-            self.run_find([self.search_results(("B0AAAAAAA1", "Acme Widget")), 429])
+            self.run_find([self.search_results(("B0AAAAAAA1", "Acme Widget for Dogs")), 429])
 
     def run_lookup(self, script, query="widget for dogs", asin=None):
         import datetime
@@ -18694,8 +18819,8 @@ class TestCanopyFindProduct(unittest.TestCase):
         for asin in (None, "NEEDS_ASIN", "", "b0abcd1234", 7):
             with self.subTest(asin=asin):
                 card, c, http = self.run_lookup(
-                    [self.search_results(("B0AAAAAAA1", "Acme Widget")), canopy_product_body()],
-                    asin=asin)
+                    [self.search_results(("B0AAAAAAA1", "Acme Widget for Dogs")),
+                     canopy_product_body()], asin=asin)
                 self.assertEqual(card["asin"], "B0AAAAAAA1")
                 self.assertIn("/search?", http.requests[0].full_url)
 
@@ -18733,6 +18858,14 @@ class TestCanopyRealBodies(unittest.TestCase):
                 # result; the organic entry is the one that stays.
                 organic = {r["asin"] for r in listed if not r.get("sponsored")}
                 self.assertEqual({r["asin"] for r in results}, organic)
+                # The figures find_product screens on are read off the real results.
+                raw = {r["asin"]: r for r in listed if not r.get("sponsored")}
+                for r in results:
+                    src = raw[r["asin"]]
+                    self.assertEqual(r["stars"], src.get("rating"))
+                    self.assertEqual(r["ratings_total"], src.get("ratingsTotal"))
+                    value = (src.get("price") or {}).get("value")
+                    self.assertEqual(r["price"], f"{value:.2f}" if value else None)
         for p in products:
             with self.subTest(p.name):
                 asin = p.stem.split("_", 1)[1]
@@ -18977,6 +19110,766 @@ class TestCaptureCanopyFixtures(unittest.TestCase):
             with self.subTest(argv=argv):
                 with self.assertRaises(SystemExit):
                     self.run_capture(argv=argv)
+
+
+# ---------------------------------------------------------------------------
+# Refresh of queued products' Amazon figures (canopy_refresh.py), the batched
+# GraphQL path behind --graphql-batch, and the one-shot batch probe.
+# ---------------------------------------------------------------------------
+
+def canopy_client_with(test, *script, quota=100, used=0):
+    """A CanopyClient over a scripted opener and a throwaway ledger (`used` calls
+    already recorded this month). Returns (client, http, ledger_path)."""
+    import datetime
+    import canopy_source as cs
+    tmp = tempfile.TemporaryDirectory()
+    test.addCleanup(tmp.cleanup)
+    path = Path(tmp.name) / "canopy-usage.json"
+    if used:
+        path.write_text(json.dumps({"month": "2026-12", "count": used}), encoding="utf-8")
+    ledger = cs.UsageLedger(path, quota, today=lambda: datetime.date(2026, 12, 7))
+    http = FakeCanopyHTTP(*script)
+    return cs.CanopyClient(api_key="TESTKEY-refresh-not-real-555", ledger=ledger,
+                           opener=http), http, path
+
+
+def graphql_body(*nodes, errors=None):
+    """A GraphQL answer: node i under alias p<i> (None for a null alias, the string
+    "absent" to leave the alias out)."""
+    data = {f"p{i}": n for i, n in enumerate(nodes) if n != "absent"}
+    body = {"data": data}
+    if errors is not None:
+        body["errors"] = errors
+    return body
+
+
+def figure_node(**over):
+    return canopy_product_body(**over)["amazonProduct"]
+
+
+class TestCanopyLedgerReserveMany(unittest.TestCase):
+    def test_a_batch_is_charged_up_front_and_refused_whole_when_it_would_pass_the_quota(self):
+        client, _, path = canopy_client_with(self, quota=10, used=8)
+        import canopy_source as cs
+        self.assertEqual(client.ledger.reserve(2), 10)
+        self.assertEqual(json.loads(path.read_text())["count"], 10)
+        client, _, path = canopy_client_with(self, quota=10, used=8)
+        with self.assertRaises(cs.CanopyBudgetError) as ctx:
+            client.ledger.reserve(3)
+        self.assertIn("not enough quota left: 8 of 10", str(ctx.exception))
+        self.assertEqual(json.loads(path.read_text())["count"], 8)     # nothing written
+        for bad in (0, -1, True, 1.5, "2"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    client.ledger.reserve(bad)
+        self.assertEqual(json.loads(path.read_text())["count"], 8)
+
+
+class TestCanopyLedgerLock(unittest.TestCase):
+    """reserve's read-modify-write runs under a lock file: two Canopy processes at once
+    (a refresh and a refill, say) must not lose each other's count (Tessa F-C)."""
+
+    CHILD = (
+        "import datetime, sys, time\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "import canopy_source as cs\n"
+        # widen the read-to-write window to 5 ms so an unlocked ledger loses updates every run
+        "real_write = cs.UsageLedger._write\n"
+        "def slow_write(self, data):\n"
+        "    time.sleep(0.005)\n"
+        "    real_write(self, data)\n"
+        "cs.UsageLedger._write = slow_write\n"
+        "ledger = cs.UsageLedger(sys.argv[2], 1000, today=lambda: datetime.date(2026, 12, 7))\n"
+        "while time.time() < float(sys.argv[3]):\n"
+        "    pass\n"
+        "for _ in range(int(sys.argv[4])):\n"
+        "    ledger.reserve(1)\n")
+
+    def ledger_in(self, tmp_name, quota=1000):
+        import datetime
+        import canopy_source as cs
+        return cs.UsageLedger(Path(tmp_name) / "canopy-usage.json", quota,
+                              today=lambda: datetime.date(2026, 12, 7))
+
+    def test_two_real_processes_reserving_at_once_lose_no_update(self):
+        import subprocess
+        import time
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "canopy-usage.json"
+            go = time.time() + 3.0
+            procs = [subprocess.Popen([sys.executable, "-I", "-c", self.CHILD, str(REPO),
+                                       str(path), str(go), "40"],
+                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                     for _ in range(2)]
+            outs = [p.communicate(timeout=120) for p in procs]
+            for p, (_, err) in zip(procs, outs):
+                self.assertEqual(p.returncode, 0, err.decode("utf-8", "replace"))
+            self.assertEqual(json.loads(path.read_text())["count"], 80)
+            self.assertFalse(path.with_name(path.name + ".lock").exists())
+
+    def test_the_lock_file_is_gone_after_a_reserve_and_after_a_refusal(self):
+        import canopy_source as cs
+        with tempfile.TemporaryDirectory() as td:
+            ledger = self.ledger_in(td, quota=2)
+            lock = ledger.path.with_name(ledger.path.name + ".lock")
+            ledger.reserve(2)
+            self.assertFalse(lock.exists())
+            with self.assertRaises(cs.CanopyBudgetError):
+                ledger.reserve(1)
+            self.assertFalse(lock.exists())
+
+    def test_a_lock_held_by_another_process_refuses_the_call_and_records_nothing(self):
+        import canopy_source as cs
+        with tempfile.TemporaryDirectory() as td:
+            ledger = self.ledger_in(td)
+            lock = ledger.path.with_name(ledger.path.name + ".lock")
+            lock.write_text("", encoding="utf-8")
+            with patch.object(cs, "LOCK_WAIT_SECONDS", 0.2):
+                with self.assertRaises(cs.CanopyBudgetError) as ctx:
+                    ledger.reserve(1)
+            self.assertIn("busy", str(ctx.exception))
+            self.assertFalse(ledger.path.exists())
+            self.assertTrue(lock.exists())          # not ours to remove
+
+    def test_a_lock_left_by_a_dead_process_is_cleared_after_the_stale_age(self):
+        import canopy_source as cs
+        with tempfile.TemporaryDirectory() as td:
+            ledger = self.ledger_in(td)
+            lock = ledger.path.with_name(ledger.path.name + ".lock")
+            lock.write_text("", encoding="utf-8")
+            old = lock.stat().st_mtime - cs.STALE_LOCK_SECONDS - 5
+            os.utime(lock, (old, old))
+            self.assertEqual(ledger.reserve(1), 1)
+            self.assertFalse(lock.exists())
+
+    def test_a_client_call_waits_for_the_lock_instead_of_sending_without_a_record(self):
+        import canopy_source as cs
+        client, http, path = canopy_client_with(self, canopy_product_body())
+        lock = path.with_name(path.name + ".lock")
+        lock.write_text("", encoding="utf-8")
+        with patch.object(cs, "LOCK_WAIT_SECONDS", 0.2):
+            with self.assertRaises(cs.CanopyBudgetError):
+                client.figures(["B0AAAAAAA1"])
+        self.assertEqual(http.requests, [])
+
+
+class TestCanopyFigures(unittest.TestCase):
+    ASIN = "B0ABCD1234"
+
+    def test_figures_are_lenient_on_price_and_rating_strict_on_stock_and_asin(self):
+        import canopy_source as cs
+        self.assertEqual(cs.parse_figures(figure_node(), self.ASIN),
+                         {"in_stock": True, "price": "24.99", "stars": 4.6, "ratings_total": 1234})
+        sold_out = cs.parse_figures(figure_node(isInStock=False, price=None, rating=None,
+                                                ratingsTotal=None), self.ASIN)
+        self.assertEqual(sold_out, {"in_stock": False, "price": None, "stars": None,
+                                    "ratings_total": None})
+        for over in ({"price": {"value": "9.99"}}, {"rating": 6}, {"ratingsTotal": "12"}):
+            with self.subTest(over=over):
+                fig = cs.parse_figures(figure_node(**over), self.ASIN)
+                self.assertIn(None, fig.values())
+        for over in ({"isInStock": None}, {"isInStock": "true"}, {"asin": "B0ZZZZZZZ9"}):
+            with self.subTest(over=over):
+                with self.assertRaises(cs.CanopyShapeError):
+                    cs.parse_figures(figure_node(**over), self.ASIN)
+        with self.assertRaises(cs.CanopyShapeError):
+            cs.parse_figures([], self.ASIN)
+
+    def test_rest_figures_cost_one_product_call_each_and_hold_what_is_missing(self):
+        client, http, path = canopy_client_with(
+            self, canopy_product_body(), 404, {"amazonProduct": None}, {"weird": 1},
+            canopy_product_body(isInStock="yes"))
+        asins = ["B0AAAAAAA1", "B0AAAAAAA2", "B0AAAAAAA3", "B0AAAAAAA4", "B0AAAAAAA5"]
+        out = client.figures(asins + ["NEEDS_ASIN", "B0AAAAAAA1"])
+        self.assertEqual(out, {
+            "B0AAAAAAA1": {"in_stock": True, "price": "24.99", "stars": 4.6, "ratings_total": 1234},
+            "B0AAAAAAA2": "not found", "B0AAAAAAA3": "not found",
+            "B0AAAAAAA4": "no product in the response",
+            "B0AAAAAAA5": "isInStock is not a boolean"})
+        self.assertEqual([r.get_method() for r in http.requests], ["GET"] * 5)
+        self.assertEqual(json.loads(path.read_text())["count"], 5)
+
+    def test_a_batch_is_one_post_with_the_asins_as_variables(self):
+        import canopy_source as cs
+        client, http, path = canopy_client_with(
+            self, graphql_body(figure_node(), None, "absent",
+                               errors=[{"message": "not found", "path": ["p1"]}]))
+        asins = ["B0AAAAAAA1", "B0AAAAAAA2", "B0AAAAAAA3"]
+        out = client.figures(asins, batch=True)
+        self.assertEqual(out["B0AAAAAAA1"]["price"], "24.99")
+        self.assertEqual(out["B0AAAAAAA2"], "not found")
+        self.assertEqual(out["B0AAAAAAA3"], "no product in the response")
+        (req,) = http.requests
+        self.assertEqual((req.get_method(), req.full_url), ("POST", "https://graphql.canopyapi.co/"))
+        self.assertEqual(req.get_header("Api-key"), "TESTKEY-refresh-not-real-555")
+        self.assertEqual(req.get_header("Content-type"), "application/json")
+        sent = json.loads(req.data)
+        self.assertEqual(sent["variables"], {"a0": asins[0], "a1": asins[1], "a2": asins[2]})
+        for asin in asins:
+            self.assertNotIn(asin, sent["query"])
+        self.assertEqual(sent["query"], cs.batch_query(3))
+        self.assertIn("p2: amazonProduct(input: {asin: $a2}) { " + cs.REFRESH_FIELDS + " }",
+                      sent["query"])
+        # charged one per product until a measured number says otherwise
+        self.assertTrue(cs.GRAPHQL_CHARGE_PER_PRODUCT)
+        self.assertEqual(json.loads(path.read_text())["count"], 3)
+        self.assertEqual(client.calls, 3)
+
+    def test_batches_are_capped_and_charged_per_request_only_when_told(self):
+        import canopy_source as cs
+        asins = [f"B0AAAAAA{i:02d}" for i in range(cs.BATCH_MAX + 1)]
+        client, http, path = canopy_client_with(
+            self, graphql_body(*[figure_node()] * cs.BATCH_MAX), graphql_body(figure_node()))
+        with patch.object(cs, "GRAPHQL_CHARGE_PER_PRODUCT", False):
+            out = client.figures(asins, batch=True)
+        self.assertEqual(len(out), cs.BATCH_MAX + 1)
+        self.assertEqual(len(http.requests), 2)
+        self.assertEqual(len(json.loads(http.requests[1].data)["variables"]), 1)
+        self.assertEqual(json.loads(path.read_text())["count"], 2)
+
+    def test_a_batch_answer_without_data_is_fatal(self):
+        import canopy_source as cs
+        for body in ({"errors": [{"message": "Cannot query field"}]}, {"data": None}, [], 404):
+            with self.subTest(body=body):
+                client, _, _ = canopy_client_with(self, body)
+                with self.assertRaises(cs.CanopyError):
+                    client.figures(["B0AAAAAAA1"], batch=True)
+
+    def test_a_batch_that_would_pass_the_quota_is_never_sent(self):
+        import canopy_source as cs
+        client, http, _ = canopy_client_with(self, graphql_body(), quota=10, used=8)
+        with self.assertRaises(cs.CanopyBudgetError):
+            client.figures(["B0AAAAAAA1", "B0AAAAAAA2", "B0AAAAAAA3"], batch=True)
+        self.assertEqual(http.requests, [])
+
+
+class TestCanopyRefresh(unittest.TestCase):
+    """canopy_refresh.py over a scratch products.json: plan within the budget and the
+    ledger, stalest first, figures and pulled_on together, nothing else touched."""
+
+    TODAY = "2026-12-07"
+
+    def entry(self, topic, asin, pulled_on="2026-10-11", **over):
+        e = {"topic": topic, "title": f"T {topic}", "keyword": topic, "name": f"N {topic}",
+             "asin": asin, "affiliate_url": f"https://www.amazon.com/dp/{asin}?tag=happypetdc-20",
+             "image": CANOPY_GOOD_IMAGE, "species": "dog", "category": "toys",
+             "format": "roundup", "topical_sheet": "HAPPYPET_SHEET_ID_TOYS", "stars": 4.4,
+             "price": "9.99", "pulled_on": pulled_on, "runners_up": "A; B", "chewy_url": None,
+             "chewy_price": None, "chewy_stock": None, "chewy_rating": None,
+             "amazon_search_query": topic, "customer_summary": "S",
+             "customer_summary_read_on": "2026-10-29"}
+        e.update(over)
+        return e
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        self.products = self.dir / "products.json"
+        self.repo_products = (REPO / "products.json").read_bytes()
+        self.addCleanup(lambda: self.assertEqual((REPO / "products.json").read_bytes(),
+                                                 self.repo_products))
+
+    def write(self, entries):
+        from json_io import write_products
+        write_products(self.products, entries)
+
+    def run_refresh(self, *argv, script=(), quota=100, used=0, probed=False, published=()):
+        """Run canopy_refresh.main over the scratch products.json. `probed` leaves the
+        clean-probe marker beside the ledger; `published` is the set of slugs _posts holds."""
+        import io
+        import canopy_refresh
+        client, http, ledger_path = canopy_client_with(self, *script, quota=quota, used=used)
+        if probed:
+            canopy_refresh.canopy_source.record_batch_probe(client.ledger)
+        buf = io.StringIO()
+        with patch.object(canopy_refresh.canopy_source, "UsageLedger", lambda: client.ledger), \
+             patch.object(canopy_refresh.canopy_source, "CanopyClient",
+                          lambda ledger: client), \
+             patch.object(canopy_refresh.rp, "eastern_date", lambda: self.TODAY), \
+             patch.object(canopy_refresh.rp, "published_slugs", lambda: set(published)), \
+             contextlib.redirect_stdout(buf):
+            rc = canopy_refresh.main([f"--products={self.products}", *argv])
+        return rc, buf.getvalue(), http, ledger_path
+
+    def test_plan_only_by_default_makes_no_call_and_writes_nothing(self):
+        self.write([self.entry("best-a", "B0AAAAAAA1"), self.entry("best-b", "B0AAAAAAA2")])
+        before = self.products.read_bytes()
+        rc, out, http, ledger = self.run_refresh()
+        self.assertEqual(rc, 0, out)
+        self.assertIn("refresh plan: 2 of 2 entries, stalest first, 2 call(s)", out)
+        self.assertIn("plan only: no call made", out)
+        self.assertEqual(http.requests, [])
+        self.assertFalse(ledger.exists())
+        self.assertEqual(self.products.read_bytes(), before)
+
+    def test_the_plan_takes_the_stalest_first_ties_in_queue_order_within_budget_and_ledger(self):
+        self.write([self.entry("best-q1", "B0AAAAAAA1", "2026-10-11"),
+                    self.entry("best-new", "B0AAAAAAA2", "2026-12-05"),       # too fresh
+                    self.entry("best-old", "B0AAAAAAA3", "2026-09-01"),
+                    self.entry("best-q2", "B0AAAAAAA4", "2026-10-11"),
+                    self.entry("best-nodate", "B0AAAAAAA5", pulled_on=None),  # stalest of all
+                    self.entry("best-q3", "B0AAAAAAA6", "2026-10-11"),
+                    self.entry("best-seed", "NEEDS_ASIN")])
+        rc, out, _, _ = self.run_refresh("--budget", "4")
+        takes = re.findall(r"take (best-[a-z0-9-]+)", out)
+        self.assertEqual(takes, ["best-nodate", "best-old", "best-q1", "best-q2"])
+        self.assertIn("skip best-q3: over budget", out)
+        self.assertIn("skip best-new: checked within 7 day(s)", out)
+        self.assertIn("skip best-seed: no ASIN yet", out)
+        # the ledger's room wins over a bigger budget
+        rc, out, _, _ = self.run_refresh("--budget", "10", quota=100, used=98)
+        self.assertEqual(re.findall(r"take (best-[a-z0-9-]+)", out), ["best-nodate", "best-old"])
+        self.assertIn("2 call(s) (budget 10, 2 left this month)", out)
+        rc, out, _, _ = self.run_refresh("--budget", "10", "--min-age-days", "0")
+        self.assertEqual(len(re.findall(r"take ", out)), 6)
+
+    def test_apply_updates_figures_and_date_together_and_leaves_the_rest_byte_for_byte(self):
+        entries = [self.entry("best-a", "B0AAAAAAA1"), self.entry("best-b", "B0AAAAAAA2"),
+                   self.entry("best-c", "B0AAAAAAA3", "2026-12-06")]
+        self.write(entries)
+        rc, out, http, ledger = self.run_refresh("--apply", script=(
+            canopy_product_body(price={"value": 11.5}, rating=4.7, ratingsTotal=2000),
+            canopy_product_body(isInStock=False, price=None, rating=4.1, ratingsTotal=50)))
+        self.assertEqual(rc, 0, out)
+        after = json.loads(self.products.read_text(encoding="utf-8"))
+        a, b, c = after
+        self.assertEqual((a["price"], a["stars"], a["ratings_total"], a["in_stock"], a["pulled_on"]),
+                         ("11.50", 4.7, 2000, True, self.TODAY))
+        # sold out with no price: availability recorded, old figures keep their old date
+        self.assertEqual((b["price"], b["stars"], b["in_stock"], b["pulled_on"]),
+                         ("9.99", 4.4, False, "2026-10-11"))
+        self.assertNotIn("ratings_total", b)
+        self.assertEqual(c, entries[2])
+        for key in ("name", "image", "asin", "affiliate_url", "runners_up", "customer_summary",
+                    "customer_summary_read_on", "chewy_url"):
+            self.assertEqual(a[key], entries[0][key])
+        self.assertEqual(list(a)[:len(entries[0])], list(entries[0]))      # key order kept
+        self.assertIn("refreshed best-a: price 9.99 -> 11.50, stars 4.4 -> 4.7", out)
+        self.assertIn("OUT OF STOCK, needs a new pick best-b", out)
+        self.assertIn("refreshed 1, out of stock 1, below the review screen 0, held 0", out)
+        self.assertEqual(json.loads(ledger.read_text())["count"], 2)
+        # the written file is products.json's one shape, so the untouched entry's lines diff clean
+        from json_io import write_products
+        again = self.dir / "again.json"
+        write_products(again, after)
+        self.assertEqual(again.read_bytes(), self.products.read_bytes())
+
+    def test_a_response_without_a_price_holds_the_old_figures(self):
+        self.write([self.entry("best-a", "B0AAAAAAA1")])
+        rc, out, _, _ = self.run_refresh("--apply", script=(canopy_product_body(price=None),))
+        e = json.loads(self.products.read_text(encoding="utf-8"))[0]
+        self.assertEqual((e["price"], e["pulled_on"], e["in_stock"]), ("9.99", "2026-10-11", True))
+        self.assertIn("held best-a: no price, rating or review count in the response", out)
+
+    def test_not_found_and_malformed_keep_their_figures_and_are_not_bought_again_soon(self):
+        entries = [self.entry("best-a", "B0AAAAAAA1"), self.entry("best-b", "B0AAAAAAA2"),
+                   self.entry("best-c", "B0AAAAAAA3", "2026-11-01")]
+        self.write(entries)
+        rc, out, _, _ = self.run_refresh("--apply", "--budget", "2", script=(404, {"weird": 1}))
+        self.assertEqual(rc, 0, out)
+        self.assertIn("held best-a: not found", out)
+        self.assertIn("held best-b: no product in the response", out)
+        after = json.loads(self.products.read_text(encoding="utf-8"))
+        for old, new in zip(entries[:2], after[:2]):
+            self.assertEqual({k: v for k, v in new.items() if k != "checked_on"}, old)
+            self.assertEqual(new["checked_on"], self.TODAY)
+        self.assertEqual(after[2], entries[2])
+        # the next plan does not spend on them again before --min-age-days have passed
+        rc, out, _, _ = self.run_refresh("--budget", "2")
+        self.assertEqual(re.findall(r"take (best-[a-z0-9-]+)", out), ["best-c"])
+        self.assertIn("skip best-a: checked within 7 day(s)", out)
+
+    def test_a_fatal_error_mid_refresh_keeps_the_paid_answers_and_exits_2(self):
+        self.write([self.entry("best-a", "B0AAAAAAA1"), self.entry("best-b", "B0AAAAAAA2")])
+        rc, out, _, ledger = self.run_refresh("--apply", script=(
+            canopy_product_body(price={"value": 12.0}), 429))
+        self.assertEqual(rc, 2)
+        self.assertIn("CANOPY ABORT (CanopyQuotaError)", out)
+        self.assertIn("kept the 1 answer(s) that arrived", out)
+        a, b = json.loads(self.products.read_text(encoding="utf-8"))
+        self.assertEqual((a["price"], a["pulled_on"]), ("12.00", self.TODAY))
+        self.assertEqual(b, self.entry("best-b", "B0AAAAAAA2"))
+        self.assertEqual(json.loads(ledger.read_text())["count"], 2)
+
+    def test_no_key_aborts_before_any_call_and_writes_nothing(self):
+        import canopy_refresh
+        import canopy_source as cs
+        self.write([self.entry("best-a", "B0AAAAAAA1")])
+        before = self.products.read_bytes()
+
+        def no_key(ledger):
+            raise cs.CanopyAuthError("CANOPY_API_KEY is not set")
+        import io
+        buf = io.StringIO()
+        client, http, _ = canopy_client_with(self)
+        with patch.object(canopy_refresh.canopy_source, "UsageLedger", lambda: client.ledger), \
+             patch.object(canopy_refresh.canopy_source, "CanopyClient", no_key), \
+             patch.object(canopy_refresh.rp, "published_slugs", lambda: set()), \
+             contextlib.redirect_stdout(buf):
+            rc = canopy_refresh.main([f"--products={self.products}", "--apply"])
+        self.assertEqual(rc, 2)
+        self.assertIn("CANOPY ABORT (CanopyAuthError): CANOPY_API_KEY is not set -- nothing was "
+                      "written", buf.getvalue())
+        self.assertEqual(self.products.read_bytes(), before)
+
+    def test_the_batched_refresh_is_off_by_default_and_one_request_when_on(self):
+        self.write([self.entry(f"best-{i}", f"B0AAAAAAA{i}") for i in range(1, 4)])
+        rc, out, http, ledger = self.run_refresh(
+            "--apply", "--graphql-batch", probed=True,
+            script=(graphql_body(figure_node(), figure_node(), None,
+                                 errors=[{"message": "not found", "path": ["p2"]}]),))
+        self.assertEqual(rc, 0, out)
+        self.assertEqual([r.get_method() for r in http.requests], ["POST"])
+        self.assertEqual(json.loads(ledger.read_text())["count"], 3)        # charged as 3
+        self.assertIn("refreshed 2,", out)
+        self.assertIn("held best-3: not found", out)
+        self.assertIn("canopy: GraphQL answered 1 error(s) for a batch of 3", out)
+        self.write([self.entry(f"best-{i}", f"B0AAAAAAA{i}") for i in range(1, 3)])
+        rc, out, http, _ = self.run_refresh(
+            "--apply", script=(canopy_product_body(), canopy_product_body()))
+        self.assertEqual([r.get_method() for r in http.requests], ["GET", "GET"])
+
+    def test_a_response_missing_any_of_price_rating_or_count_holds_all_four_figures(self):
+        # Talon B1 / Tessa F-A: a price and rating without a review count used to write
+        # ratings_total null over a real count and still advance pulled_on.
+        for what, over in (("count", {"ratingsTotal": None}), ("price", {"price": None}),
+                           ("rating", {"rating": None}),
+                           ("count as text", {"ratingsTotal": "812"})):
+            with self.subTest(missing=what):
+                entries = [self.entry("best-a", "B0AAAAAAA1", ratings_total=812)]
+                self.write(entries)
+                rc, out, _, _ = self.run_refresh(
+                    "--apply", script=(canopy_product_body(**{
+                        "price": {"value": 12.0}, "rating": 4.8, "ratingsTotal": 1900, **over}),))
+                self.assertEqual(rc, 0, out)
+                (e,) = json.loads(self.products.read_text(encoding="utf-8"))
+                self.assertEqual({k: v for k, v in e.items() if k not in ("checked_on", "in_stock")},
+                                 entries[0])
+                self.assertEqual((e["price"], e["stars"], e["ratings_total"], e["pulled_on"]),
+                                 ("9.99", 4.4, 812, "2026-10-11"))
+                self.assertEqual(e["checked_on"], self.TODAY)
+                self.assertIn("held best-a: no price, rating or review count in the response", out)
+                self.assertIn("refreshed 0, out of stock 0, below the review screen 0, held 1", out)
+
+    def test_a_held_answer_never_writes_a_null_count_into_an_entry_that_has_none(self):
+        self.write([self.entry("best-a", "B0AAAAAAA1")])
+        self.run_refresh("--apply", script=(canopy_product_body(ratingsTotal=None),))
+        (e,) = json.loads(self.products.read_text(encoding="utf-8"))
+        self.assertNotIn("ratings_total", e)
+
+    def test_an_entry_whose_post_exists_is_not_asked_about_and_is_reported_as_skipped(self):
+        entries = [self.entry("best-a", "B0AAAAAAA1"), self.entry("best-b", "B0AAAAAAA2"),
+                   self.entry("best-c", "NEEDS_ASIN")]
+        self.write(entries)
+        result = self.dir / "result.json"
+        rc, out, http, ledger = self.run_refresh(
+            "--apply", f"--result={result}", published={"best-a", "best-c"},
+            script=(canopy_product_body(price={"value": 11.5}),))
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(len(http.requests), 1)                       # best-b only
+        self.assertEqual(json.loads(ledger.read_text())["count"], 1)
+        self.assertIn("refresh plan: 1 of 3 entries, stalest first, 1 call(s)", out)
+        self.assertIn("skip best-a: its post already exists in _posts", out)
+        self.assertIn("skip best-c: its post already exists in _posts", out)
+        self.assertNotIn("skip best-c: no ASIN yet", out)
+        self.assertIn("2 already published", out)
+        a, b, c = json.loads(self.products.read_text(encoding="utf-8"))
+        self.assertEqual((a, c), (entries[0], entries[2]))            # untouched, no checked_on
+        self.assertEqual(b["price"], "11.50")
+        self.assertEqual(json.loads(result.read_text())["skipped"]["published"],
+                         ["best-a", "best-c"])
+
+    def test_the_plan_alone_also_names_the_published_skips(self):
+        self.write([self.entry("best-a", "B0AAAAAAA1")])
+        rc, out, http, _ = self.run_refresh(published={"best-a"})
+        self.assertEqual(rc, 0, out)
+        self.assertIn("refresh plan: 0 of 1 entries", out)
+        self.assertIn("skip best-a: its post already exists in _posts", out)
+        self.assertEqual(http.requests, [])
+
+    def test_the_real_published_slugs_come_from_the_posts_folder(self):
+        import refill_products as rp
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / "_posts").mkdir()
+            (Path(td) / "_posts" / "2026-04-04-best-a.md").write_text("x", encoding="utf-8")
+            with patch.object(rp, "REPO_DIR", Path(td)):
+                self.assertIn("best-a", rp.published_slugs())
+
+    def test_a_refreshed_product_that_fails_the_review_screen_is_flagged_and_kept(self):
+        import canopy_source as cs
+        self.write([self.entry("best-a", "B0AAAAAAA1"), self.entry("best-b", "B0AAAAAAA2"),
+                    self.entry("best-c", "B0AAAAAAA3"), self.entry("best-d", "B0AAAAAAA4")])
+        rc, out, _, _ = self.run_refresh("--apply", script=(
+            canopy_product_body(rating=cs.MIN_STARS - 0.1, ratingsTotal=5000),      # low stars
+            canopy_product_body(rating=4.8, ratingsTotal=cs.MIN_RATINGS - 1),       # few ratings
+            canopy_product_body(rating=cs.MIN_STARS, ratingsTotal=cs.MIN_RATINGS),  # exactly on it
+            canopy_product_body(isInStock=False, rating=3.0, ratingsTotal=10)))     # sold out too
+        self.assertEqual(rc, 0, out)
+        after = {e["topic"]: e for e in json.loads(self.products.read_text(encoding="utf-8"))}
+        self.assertEqual(sorted(after), ["best-a", "best-b", "best-c", "best-d"])     # none removed
+        self.assertEqual((after["best-a"]["stars"], after["best-a"]["pulled_on"]), (3.9, self.TODAY))
+        self.assertEqual(after["best-b"]["ratings_total"], cs.MIN_RATINGS - 1)
+        self.assertIn("BELOW THE REVIEW SCREEN, check the pick best-a: price 9.99 -> 24.99, "
+                      "stars 4.4 -> 3.9", out)
+        self.assertIn("(rating 3.9 is under 4.0)", out)
+        self.assertIn("BELOW THE REVIEW SCREEN, check the pick best-b", out)
+        self.assertIn(f"(fewer than {cs.MIN_RATINGS} ratings)", out)
+        self.assertIn("refreshed best-c:", out)                       # on the line passes
+        self.assertIn("OUT OF STOCK, needs a new pick best-d", out)   # one flag, not two
+        self.assertNotIn("BELOW THE REVIEW SCREEN, check the pick best-d", out)
+        self.assertIn("refreshed 1, out of stock 1, below the review screen 2, held 0", out)
+
+    def test_the_batched_refresh_is_refused_until_a_clean_refresh_probe_is_recorded(self):
+        import canopy_refresh
+        self.write([self.entry("best-a", "B0AAAAAAA1")])
+        before = self.products.read_bytes()
+        script = (graphql_body(figure_node()),)
+        rc, out, http, ledger = self.run_refresh("--apply", "--graphql-batch", script=script)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("REFUSED: --graphql-batch --apply needs a clean probe", out)
+        self.assertIn("probe_canopy_batch.py --fields refresh", out)
+        self.assertEqual(http.requests, [])
+        self.assertFalse(ledger.exists())
+        self.assertEqual(self.products.read_bytes(), before)
+        # the plan alone and the REST path are not held back by it
+        rc, out, http, _ = self.run_refresh("--graphql-batch")
+        self.assertEqual(rc, 0, out)
+        rc, out, http, _ = self.run_refresh("--apply", script=(canopy_product_body(),))
+        self.assertEqual((rc, len(http.requests)), (0, 1))
+        # a marker for other field names does not count
+        self.write([self.entry("best-a", "B0AAAAAAA1")])
+        client, http, _ = canopy_client_with(self, *script)
+        canopy_refresh.canopy_source.record_batch_probe(client.ledger, fields="asin rating")
+        self.assertFalse(canopy_refresh.canopy_source.batch_probe_ok(client.ledger))
+        canopy_refresh.canopy_source.record_batch_probe(client.ledger)
+        self.assertTrue(canopy_refresh.canopy_source.batch_probe_ok(client.ledger))
+        # with the marker the batch goes out
+        rc, out, http, _ = self.run_refresh("--apply", "--graphql-batch", script=script,
+                                            probed=True)
+        self.assertEqual((rc, len(http.requests)), (0, 1))
+
+    def test_an_unreadable_probe_marker_counts_as_no_probe(self):
+        import canopy_source as cs
+        client, _, path = canopy_client_with(self)
+        marker = path.with_name(cs.PROBE_MARKER)
+        for text in ("{not json", "[]", '{"fields": 3}', ""):
+            with self.subTest(text=text):
+                marker.write_text(text, encoding="utf-8")
+                self.assertFalse(cs.batch_probe_ok(client.ledger))
+        marker.unlink()
+        self.assertFalse(cs.batch_probe_ok(client.ledger))
+
+    def test_an_entry_checked_exactly_min_age_days_ago_is_taken_one_day_less_is_not(self):
+        self.write([self.entry("best-7", "B0AAAAAAA1", "2026-11-30"),
+                    self.entry("best-6", "B0AAAAAAA2", "2026-12-01"),
+                    self.entry("best-c7", "B0AAAAAAA3", "2026-10-01", checked_on="2026-11-30"),
+                    self.entry("best-c6", "B0AAAAAAA4", "2026-10-01", checked_on="2026-12-01")])
+        rc, out, _, _ = self.run_refresh("--min-age-days", "7")
+        self.assertEqual(re.findall(r"take (best-[a-z0-9-]+)", out), ["best-7", "best-c7"])
+        self.assertIn("skip best-6: checked within 7 day(s)", out)
+        self.assertIn("skip best-c6: checked within 7 day(s)", out)
+        rc, out, _, _ = self.run_refresh("--min-age-days", "0")
+        self.assertEqual(len(re.findall(r"take ", out)), 4)
+
+    def test_the_api_key_is_in_no_output_and_no_result_file(self):
+        key = "TESTKEY-refresh-not-real-555"
+        self.write([self.entry("best-a", "B0AAAAAAA1"), self.entry("best-b", "B0AAAAAAA2")])
+        for script in ((canopy_product_body(), canopy_product_body()),
+                       (canopy_product_body(), 429), (401,)):
+            with self.subTest(script=str(script)[:30]):
+                result = self.dir / "result.json"
+                result.unlink(missing_ok=True)
+                rc, out, _, _ = self.run_refresh("--apply", f"--result={result}", "--min-age-days",
+                                                 "0", script=script)
+                self.assertNotIn(key, out)
+                if result.exists():
+                    self.assertNotIn(key, result.read_text(encoding="utf-8"))
+                self.assertNotIn(key, self.products.read_text(encoding="utf-8"))
+
+    def test_products_json_is_rewritten_only_when_an_entry_changed(self):
+        import canopy_refresh
+        # a same-day re-run that finds the figures as they are changes nothing
+        same = self.entry("best-a", "B0AAAAAAA1", self.TODAY, price="24.99", stars=4.6,
+                          ratings_total=1234, in_stock=True, checked_on=self.TODAY)
+        self.products.write_text(json.dumps([same], indent=4), encoding="utf-8")   # not its shape
+        before = self.products.read_bytes()
+        with patch.object(canopy_refresh, "write_products") as writer:
+            rc, out, http, _ = self.run_refresh("--apply", "--min-age-days", "0",
+                                                script=(canopy_product_body(),))
+        self.assertEqual((rc, len(http.requests)), (0, 1), out)
+        writer.assert_not_called()
+        self.assertEqual(self.products.read_bytes(), before)
+        # a fatal error before any answer writes nothing either
+        with patch.object(canopy_refresh, "write_products") as writer:
+            rc, out, _, _ = self.run_refresh("--apply", "--min-age-days", "0", script=(429,))
+        self.assertEqual(rc, 2)
+        writer.assert_not_called()
+        self.assertEqual(self.products.read_bytes(), before)
+        # and the control: a changed figure does write, once
+        with patch.object(canopy_refresh, "write_products") as writer:
+            self.run_refresh("--apply", "--min-age-days", "0",
+                             script=(canopy_product_body(price={"value": 30.0}),))
+        self.assertEqual(writer.call_count, 1)
+
+    def test_plan_cost_counts_a_batch_per_product_until_told_otherwise(self):
+        import canopy_refresh
+        import canopy_source as cs
+        self.assertEqual(canopy_refresh.plan_cost(13, batch=False), 13)
+        self.assertEqual(canopy_refresh.plan_cost(13, batch=True), 13)
+        with patch.object(cs, "GRAPHQL_CHARGE_PER_PRODUCT", False):
+            self.assertEqual(canopy_refresh.plan_cost(13, batch=True), 2)
+            self.assertEqual(canopy_refresh.plan_cost(10, batch=True), 1)
+            self.assertEqual(canopy_refresh.plan_cost(0, batch=True), 0)
+            self.write([self.entry(f"best-{i}", f"B0AAAAAA{i:02d}") for i in range(13)])
+            rc, out, _, _ = self.run_refresh("--budget", "1", "--graphql-batch")
+            self.assertIn("refresh plan: 10 of 13 entries, stalest first, 1 call(s)", out)
+
+    def test_an_unreadable_ledger_aborts_even_the_plan(self):
+        self.write([self.entry("best-a", "B0AAAAAAA1")])
+        import canopy_refresh
+        import datetime
+        import canopy_source as cs
+        bad = self.dir / "bad-ledger.json"
+        bad.write_text("{not json", encoding="utf-8")
+        ledger = cs.UsageLedger(bad, 100, today=lambda: datetime.date(2026, 12, 7))
+        import io
+        buf = io.StringIO()
+        with patch.object(canopy_refresh.canopy_source, "UsageLedger", lambda: ledger), \
+             contextlib.redirect_stdout(buf):
+            rc = canopy_refresh.main([f"--products={self.products}"])
+        self.assertEqual(rc, 2)
+        self.assertIn("CANOPY ABORT (CanopyBudgetError)", buf.getvalue())
+
+
+class TestProbeCanopyBatch(unittest.TestCase):
+    """probe_canopy_batch.py: exactly one GraphQL request for three ASINs."""
+
+    KEY = "TESTKEY-probe-not-real-777"
+
+    def run_probe(self, *script, argv=("B0AAAAAAA1", "B0AAAAAAA2", "B0AAAAAAA3")):
+        import datetime
+        import io
+        import canopy_source as cs
+        import probe_canopy_batch as probe
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        out = Path(tmp.name) / "fixtures"
+        http = FakeCanopyHTTP(*script)
+        ledger = cs.UsageLedger(Path(tmp.name) / "u.json", 100,
+                                today=lambda: datetime.date(2026, 12, 7))
+        client = cs.CanopyClient(api_key=self.KEY, ledger=ledger, opener=http)
+        buf = io.StringIO()
+        with patch.object(probe.canopy_source, "CanopyClient", lambda: client), \
+             contextlib.redirect_stdout(buf):
+            rc = probe.main([*argv, "--out", str(out)])
+        return rc, buf.getvalue(), out, http
+
+    def test_one_request_three_aliases_documented_fields_by_default(self):
+        import probe_canopy_batch as probe
+        node = {"title": "T", "mainImageUrl": CANOPY_GOOD_IMAGE, "rating": 4.5,
+                "price": {"display": "$9.99"}}
+        rc, text, out, http = self.run_probe(graphql_body(node, node, None, errors=[
+            {"message": "Product not found " + "x" * 300, "path": ["p2"]}]))
+        self.assertEqual(rc, 0, text)
+        (req,) = http.requests
+        sent = json.loads(req.data)
+        self.assertEqual(req.full_url, "https://graphql.canopyapi.co/")
+        self.assertIn("{ title mainImageUrl rating price { display } }", sent["query"])
+        self.assertEqual(sent["query"].count("amazonProduct("), 3)
+        self.assertEqual(sent["variables"], {"a0": "B0AAAAAAA1", "a1": "B0AAAAAAA2",
+                                             "a2": "B0AAAAAAA3"})
+        self.assertIn("ledger: 0 -> 3 (charged 3, one per product)", text)
+        self.assertIn("products returned: 2 of 3", text)
+        self.assertIn("GraphQL errors: 1", text)
+        self.assertIn("error (Canopy's text): Product not found", text)
+        self.assertNotIn("x" * 201, text)
+        saved = out / "graphql_batch_documented.json"
+        self.assertEqual(json.loads(saved.read_text(encoding="utf-8"))["data"]["p0"], node)
+        self.assertNotIn(self.KEY, text + saved.read_text(encoding="utf-8"))
+        self.assertEqual(probe.DOCUMENTED_FIELDS, "title mainImageUrl rating price { display }")
+
+    def test_the_refresh_fields_on_request(self):
+        import canopy_source as cs
+        rc, text, out, http = self.run_probe(
+            graphql_body(figure_node(), figure_node(), figure_node()),
+            argv=("B0AAAAAAA1", "B0AAAAAAA2", "B0AAAAAAA3", "--fields", "refresh"))
+        self.assertEqual(rc, 0, text)
+        self.assertIn(cs.REFRESH_FIELDS, json.loads(http.requests[0].data)["query"])
+        self.assertTrue((out / "graphql_batch_refresh.json").exists())
+
+    def test_anything_but_three_different_asins_sends_nothing(self):
+        for argv in (("B0AAAAAAA1", "B0AAAAAAA2"), ("B0AAAAAAA1",) * 3,
+                     ("B0AAAAAAA1", "B0AAAAAAA2", "nope"),
+                     ("B0AAAAAAA1", "B0AAAAAAA2", "B0AAAAAAA3", "B0AAAAAAA4")):
+            with self.subTest(argv=argv):
+                rc, text, out, http = self.run_probe(argv=argv)
+                self.assertEqual(rc, 1)
+                self.assertEqual(http.requests, [])
+
+    def test_a_failed_request_aborts_and_saves_nothing(self):
+        rc, text, out, http = self.run_probe(401)
+        self.assertEqual(rc, 2)
+        self.assertIn("CANOPY ABORT (CanopyAuthError)", text)
+        self.assertFalse(out.exists() and any(out.iterdir()))
+
+    def test_a_body_echoing_the_key_is_not_saved(self):
+        rc, text, out, _ = self.run_probe(graphql_body({"title": self.KEY}, None, None))
+        self.assertEqual(rc, 2)
+        self.assertNotIn(self.KEY, text)
+        self.assertFalse(out.exists() and any(out.iterdir()))
+
+    def test_a_clean_refresh_probe_records_the_marker_that_unlocks_the_batched_refresh(self):
+        import canopy_source as cs
+        rc, text, out, http = self.run_probe(
+            graphql_body(figure_node(), figure_node(), figure_node()),
+            argv=("B0AAAAAAA1", "B0AAAAAAA2", "B0AAAAAAA3", "--fields", "refresh"))
+        self.assertEqual(rc, 0, text)
+        self.assertIn("recorded", text)
+        marker = out.parent / cs.PROBE_MARKER
+        self.assertEqual(json.loads(marker.read_text(encoding="utf-8"))["fields"],
+                         cs.REFRESH_FIELDS)
+
+    def test_anything_short_of_a_clean_answer_records_nothing(self):
+        import canopy_source as cs
+        good = figure_node()
+        for name, argv, body in (
+                ("the documented fields", ("B0AAAAAAA1", "B0AAAAAAA2", "B0AAAAAAA3"),
+                 graphql_body(good, good, good)),
+                ("a GraphQL error", ("B0AAAAAAA1", "B0AAAAAAA2", "B0AAAAAAA3", "--fields", "refresh"),
+                 graphql_body(good, good, good, errors=[{"message": "Cannot query field"}])),
+                ("a missing product", ("B0AAAAAAA1", "B0AAAAAAA2", "B0AAAAAAA3", "--fields", "refresh"),
+                 graphql_body(good, good, None)),
+                ("no stock flag", ("B0AAAAAAA1", "B0AAAAAAA2", "B0AAAAAAA3", "--fields", "refresh"),
+                 graphql_body(good, good, figure_node(isInStock=None))),
+                ("another product's asin", ("B0AAAAAAA1", "B0AAAAAAA2", "B0AAAAAAA3", "--fields",
+                                            "refresh"),
+                 graphql_body(good, good, figure_node(asin="B0ZZZZZZZ9")))):
+            with self.subTest(case=name):
+                rc, text, out, http = self.run_probe(body, argv=argv)
+                self.assertEqual(rc, 0, text)
+                self.assertFalse((out.parent / cs.PROBE_MARKER).exists())
+                self.assertNotIn("is allowed", text)
+
+    def test_default_asins_survive_a_corrupt_or_wrongly_shaped_products_file(self):
+        import probe_canopy_batch as probe
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "products.json"
+            for text in ("{not json", '{"asin": "B0AAAAAAA1"}', "null", ""):
+                with self.subTest(text=text):
+                    p.write_text(text, encoding="utf-8")
+                    self.assertEqual(probe.default_asins(p), [])
+
+    def test_default_asins_are_the_first_three_real_ones_in_products_json(self):
+        import probe_canopy_batch as probe
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        p = Path(tmp.name) / "products.json"
+        p.write_text(json.dumps([{"asin": "NEEDS_ASIN"}, {"asin": "B0AAAAAAA1"},
+                                 {"asin": "B0AAAAAAA1"}, {"asin": "B0AAAAAAA2"},
+                                 {"asin": "B0AAAAAAA3"}, {"asin": "B0AAAAAAA4"}]))
+        self.assertEqual(probe.default_asins(p), ["B0AAAAAAA1", "B0AAAAAAA2", "B0AAAAAAA3"])
+        self.assertEqual(probe.default_asins(Path(tmp.name) / "missing.json"), [])
 
 
 if __name__ == "__main__":

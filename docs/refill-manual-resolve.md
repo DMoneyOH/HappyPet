@@ -85,6 +85,9 @@ Environment variables:
 - `CANOPY_USAGE_FILE`: the usage ledger, `{"month", "count"}`. Default
   `~/happypet-refill/work/canopy-usage.json`. Written before each call; a call that would pass
   the quota is refused. Canopy shows no usage figure, so this local count is the only one.
+  The count is updated under a lock file beside it (`canopy-usage.json.lock`), so a refill and
+  a refresh running at once each record their calls. If the lock stays busy for 5 seconds the
+  call is not sent; a lock older than 30 seconds is taken as left by a dead process.
 
 What a Canopy product looks like in `products.json`:
 
@@ -92,13 +95,17 @@ What a Canopy product looks like in `products.json`:
   about 100 characters: `Bemix Pets Reflective Cat Collar with Bell`, not the 140-character
   listing title. The brand comes from the product body (`brand`, else the `Brand Name` or
   `Brand` spec row) and is put in front when the cut title does not already carry it.
-- A search candidate is used only if it is in stock, rated at least 4.0 with at least 100
-  ratings, and says every key term of the topic's search query somewhere in its title,
-  highlights, feature bullets or categories. A pick for "breakaway cat collar with bell"
-  has to say breakaway.
-- `runners_up` are the next two candidates from other brands that pass the same screens,
-  named the same way. Each costs one product call, so a searched topic costs 1 search plus
-  up to 5 lookups (usually 4). A plan product that names an ASIN costs 1 call.
+- Search results are screened on their own fields, with no call: rated at least 4.0 with
+  at least 100 ratings, a price, and every key term of the topic's search query in the
+  title (singular and plural count as the same word). A pick for "breakaway cat collar
+  with bell" has to say breakaway in its title. A result missing a figure is held.
+- The first result that passes is looked up (1 call) for what search does not return:
+  stock, brand, barcode and the full-size image. If it is sold out or unreadable, the next
+  passing result is looked up, at most 3 lookups. A searched topic usually costs 2 calls
+  (1 search, 1 lookup). A plan product that names an ASIN costs 1 call.
+- `runners_up` are the next two passing results from other brands, named from their search
+  titles cut to product form, with no call. A title that does not open with a brand
+  ("6 Pack Puppy Teething Chew Toys") is not named.
 - No barcode, no Chewy link. HappyPet matches Chewy by GTIN only, and only one of the
   four real product bodies checked on 2026-12-07 had a UPC or GTIN row (the other three
   did not). `upc` is filled when a body
@@ -113,3 +120,62 @@ one topic only.
 
 `capture_canopy_fixtures.py` records one real search body and one real product body (2
 calls) into `_test_fixtures/canopy/`, which is gitignored: third-party data stays local.
+
+## Refreshing queued products (`canopy_refresh.py`)
+
+`products.json` is the queue of articles not yet published. Its figures date from the day
+each product was resolved (`pulled_on`), and every published post labels its price and
+rating "(as of <pulled_on>)". `canopy_refresh.py` updates the Amazon figures of queued
+entries before they publish. Published posts carry their figures in their own text and
+are not touched.
+
+```bash
+python canopy_refresh.py                    # plan only: no call, no key needed
+python canopy_refresh.py --budget 5 --apply # spend up to 5 calls (key injected)
+```
+
+- Plan: entries with a real ASIN last checked at least `--min-age-days` ago (default 7),
+  least recently checked first, ties in queue order, as many as fit in
+  min(`--budget` (default 10), calls left this month in the ledger). Every entry left out
+  is listed with the reason: over budget, pulled recently, no ASIN yet, or its post already
+  exists in `_posts/` (published or a DRAFT: the publisher removes the entry, so no call is
+  spent on it).
+- Per entry it writes `price`, `stars`, `ratings_total`, `in_stock` and `pulled_on`, and
+  nothing else. Price, stars, review count and `pulled_on` change together from one
+  response or not at all. A response missing any of the price, the rating or the review
+  count keeps all the old figures and their old date. A sold-out product gets
+  `in_stock: false` and is reported as needing a new pick. Nothing reads `in_stock` yet:
+  `generate_posts.py` still publishes a sold-out pick, so act on the report.
+- A refreshed product that no longer passes the review screen (4.0 stars, 100 ratings, the
+  same screen a search result passes) keeps its new figures and is listed as BELOW THE REVIEW
+  SCREEN. It is not removed: decide whether the pick still stands.
+- Every entry asked about gets `checked_on` (today), whatever came back. "Last checked"
+  is the later of `pulled_on` and `checked_on`, so a product Canopy cannot answer for is
+  not bought again on the next run.
+- A fatal Canopy error stops it with exit 2. Each entry stands alone, so the answers that
+  arrived before the error (and were paid for) are written; no other entry changes.
+- It changes existing entries, which the auto-merge gate's refill rule refuses, so a
+  refresh PR is merged by hand.
+
+### Batched GraphQL (`--graphql-batch`, off by default)
+
+With `--graphql-batch` the refresh asks for up to 10 products in one GraphQL request to
+`https://graphql.canopyapi.co/`, as aliased `amazonProduct` fields with the ASINs passed
+as variables. Canopy's docs do not say whether such a request counts as one call or one
+per product, so the ledger charges it one per product
+(`canopy_source.GRAPHQL_CHARGE_PER_PRODUCT = True`) and batching saves no quota yet.
+
+`probe_canopy_batch.py` measures it: exactly one batched request for 3 ASINs (by default
+the first three in `products.json`). Read the Canopy dashboard's usage, run the probe once,
+read it again. +1 means a batch is one request: set `GRAPHQL_CHARGE_PER_PRODUCT = False`
+in a reviewed change. +3 means one per product: leave it. The probe asks for the fields
+Canopy's GraphQL examples show by default; `--fields refresh` asks for the refresh's own
+fields (`asin isInStock rating ratingsTotal price { value }`), which are the REST body's
+names and unconfirmed on GraphQL until that run answers cleanly. The raw body is saved to
+`_test_fixtures/canopy/` (gitignored).
+
+`canopy_refresh.py --graphql-batch --apply` is refused (exit 1, nothing sent) until a
+`--fields refresh` probe has answered cleanly: no GraphQL error, all 3 products back, each
+readable. A clean run leaves `canopy-batch-probe.json` beside the usage ledger, naming the
+fields it asked for. If `REFRESH_FIELDS` changes later, the marker no longer matches and
+the probe runs again. The plan alone (no `--apply`) and the REST path are not held back.
