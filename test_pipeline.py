@@ -18436,6 +18436,40 @@ class TestCanopyFit(unittest.TestCase):
         boxes = self.card(title="Litter Box", brand="Acme", featureBullets=[], categories=[])
         self.assertIsNone(cs.fit_problem("litter boxes", boxes))
 
+    def test_singular_and_plural_fold_to_one_stem(self):
+        # 12-07 live run: "puppies" stemmed to "puppie" while "puppy" stayed "puppy", so
+        # every puppy crate pad was held and a pee pad that said "puppies" won.
+        import canopy_source as cs
+        for one, many in (("puppy", "puppies"), ("kitty", "kitties"), ("cookie", "cookies"),
+                          ("collie", "collies"), ("box", "boxes"), ("brush", "brushes"),
+                          ("bench", "benches"), ("glass", "glasses"), ("size", "sizes"),
+                          ("ache", "aches"), ("crate", "crates"), ("shoe", "shoes"),
+                          ("pad", "pads"), ("toy", "toys"), ("harness", "harnesses"),
+                          ("apartment", "apartments"), ("treat", "treats"), ("fly", "flies")):
+            with self.subTest(one=one, many=many):
+                self.assertEqual(cs._stem(one), cs._stem(many))
+        for a, b in (("glass", "gla"), ("pup", "puppy"), ("cat", "cut"), ("toy", "to")):
+            with self.subTest(a=a, b=b):
+                self.assertNotEqual(cs._stem(a), cs._stem(b))
+
+    def test_the_12_07_seed_queries_fit_singular_and_plural_titles(self):
+        # The four seed queries of the 12-07 live run (_data/publish_plan.json). The titles
+        # are written for the test: no real body was kept for those ASINs.
+        import canopy_source as cs
+        for query, title in (
+                ("washable crate pad for puppies", "Acme Washable Dog Crate Pad for Puppy"),
+                ("washable crate pad for puppies", "Acme Washable Crate Pads for Puppies"),
+                ("heated water bowl for outdoor cats", "Acme Heated Cat Water Bowls Outdoor"),
+                ("breakaway cat collar with bell", "Acme Breakaway Cat Collars with Bells"),
+                ("cat tree for small apartments", "Acme Small Cat Tree for Apartment")):
+            with self.subTest(query=query, title=title):
+                card = self.card(title=title, brand="Acme", featureBullets=[], categories=[])
+                self.assertIsNone(cs.fit_problem(query, card))
+        card = self.card(title="Acme Washable Pee Pads", brand="Acme", featureBullets=[],
+                         categories=[])
+        self.assertEqual(cs.fit_problem("washable crate pad for puppies", card),
+                         "does not mention crate, puppies")
+
     def test_every_missing_term_is_named_and_an_empty_query_never_blocks(self):
         import canopy_source as cs
         card = self.card(title="Acme Widget", brand="Acme", featureBullets=[], categories=[])
@@ -18619,7 +18653,7 @@ class TestCanopyFindProduct(unittest.TestCase):
             canopy_product_body(title="Zeta Widget", brand="Zeta"),
             ])
         self.assertEqual(found["asin"], "B0AAAAAAA2")
-        self.assertEqual(c.skipped, ["B0AAAAAAA1: does not mention widget, dog"])
+        self.assertEqual(c.skipped, ["B0AAAAAAA1: does not mention widget, dogs"])
     def test_screens_out_of_stock_few_reviews_and_missing_review_counts(self):
         for over in ({"isInStock": False}, {"ratingsTotal": 99}, {"ratingsTotal": None},
                      {"rating": 3.99}):

@@ -250,22 +250,37 @@ _FIT_STOP = frozenset({"for", "with", "and", "the", "of", "in", "on", "a", "an",
 
 
 def _stem(word: str) -> str:
+    """One form for a word's singular and plural, used on both sides of the fit check,
+    so it only has to be the same for both, not a real word: puppy and puppies are both
+    'puppi', size and sizes both 'siz', glass and glasses both 'glass'."""
+    if len(word) > 4 and word.endswith("ies"):
+        return word[:-3] + "i"
     if len(word) > 4 and word.endswith(("ches", "shes", "xes", "sses", "zes")):
-        return word[:-2]
-    if len(word) > 3 and word.endswith("s") and not word.endswith("ss"):
+        word = word[:-2]
+    elif len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is")):
+        word = word[:-1]
+    if len(word) > 3 and word.endswith("ie"):
+        return word[:-2] + "i"
+    if len(word) > 2 and word.endswith("y") and word[-2] not in "aeiou":
+        return word[:-1] + "i"
+    if len(word) > 3 and word.endswith("e"):
         return word[:-1]
     return word
 
 
-def fit_problem(query: str, card: dict) -> str | None:
+def fit_problem(query: str, text: str | dict) -> str | None:
     """None when every key term of the topic's search query (its words but the joining
-    ones, plurals folded) appears in the product's title, highlights, feature bullets or
-    categories; else which ones do not. A pick for 'breakaway cat collar' has to say
-    breakaway somewhere."""
+    ones, plurals folded) appears in `text`: a search title, or a card, whose title,
+    highlights, feature bullets and categories count. Else which ones do not, as the
+    query spells them. A pick for 'breakaway cat collar' has to say breakaway."""
+    text = text.get("fit_text", "") if isinstance(text, dict) else (text or "")
     words = re.findall(r"[a-z0-9]+", (query or "").lower())
-    need = list(dict.fromkeys(_stem(w) for w in words if w not in _FIT_STOP and len(w) > 1))
-    have = {_stem(w) for w in re.findall(r"[a-z0-9]+", card.get("fit_text", ""))}
-    missing = [t for t in need if t not in have]
+    need = {}
+    for w in words:
+        if w not in _FIT_STOP and len(w) > 1:
+            need.setdefault(_stem(w), w)
+    have = {_stem(w) for w in re.findall(r"[a-z0-9]+", text.lower())}
+    missing = [w for t, w in need.items() if t not in have]
     return f"does not mention {', '.join(missing)}" if missing else None
 
 
