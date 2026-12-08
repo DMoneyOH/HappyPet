@@ -50,7 +50,7 @@ import urllib.request
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from amazon_common import ASIN_RE, is_sponsored_name
+from amazon_common import ASIN_RE, is_sponsored_name, pick_runners_up
 
 API_ROOT = "https://rest.canopyapi.co/api/amazon"
 KEY_ENV = "CANOPY_API_KEY"
@@ -58,8 +58,9 @@ QUOTA_ENV = "CANOPY_MONTHLY_QUOTA"
 USAGE_FILE_ENV = "CANOPY_USAGE_FILE"
 DEFAULT_MONTHLY_QUOTA = 100     # the Hobby plan
 MAX_QUOTA = 1_000_000
-MAX_LOOKUPS = 5             # product lookups spent on one query: the pick and its runner-ups
-RUNNER_UPS = 2              # other-brand products that also pass, named in `runners_up`
+MAX_LOOKUPS = 3             # product lookups spent on one query: the pick, or the next
+                            # candidate when it turns out sold out or unreadable
+RUNNER_UPS = 2              # other-brand search results that also pass, named in `runners_up`
 MIN_STARS = 4.0             # the session prompt's "4.0 stars or more with a
 MIN_RATINGS = 100           # substantial review count"
 TIMEOUT = 30
@@ -324,11 +325,8 @@ def parse_product(body, asin: str) -> dict | None:
         raise CanopyShapeError("isInStock is not a boolean")
     price = node.get("price")
     value = _number(price.get("value") if isinstance(price, dict) else None, "price.value")
-    try:
-        cents = Decimal(str(value)).quantize(Decimal("0.01"))
-    except InvalidOperation:
-        raise CanopyShapeError("price.value is not a decimal") from None
-    if not 0 < cents < 100000:
+    cents = _price_text(value)
+    if cents is None:
         raise CanopyShapeError("price.value is out of range")
     stars = _number(node.get("rating"), "rating")
     if not 0 <= stars <= 5:
@@ -338,11 +336,35 @@ def parse_product(body, asin: str) -> dict | None:
         if isinstance(total, bool) or not isinstance(total, int) or total < 0:
             raise CanopyShapeError("ratingsTotal is not a whole number")
     return {"asin": asin, "name": name, "image": image.strip(),
-            "price": f"{cents:.2f}", "stars": stars,
+            "price": cents, "stars": stars,
             "ratings_total": total, "in_stock": in_stock, "upc": _upc(node),
             "brand": brand, "title": title,
             "runner_name": product_name(title, brand, NAME_SHORT_MAX),
             "fit_text": _fit_text(node, title)}
+
+
+def _price_text(value) -> str | None:
+    """A price as products.json keeps it, two decimals ("24.99"); None unless it is a
+    number above 0 and under 100000."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        cents = Decimal(str(value)).quantize(Decimal("0.01"))
+    except InvalidOperation:
+        return None
+    return f"{cents:.2f}" if 0 < cents < 100000 else None
+
+
+def _search_figures(r: dict) -> dict:
+    """The price, rating and review count a search result carries, each None when it is
+    missing or not the documented type. A None never passes search_screen."""
+    price = r.get("price")
+    stars, total = r.get("rating"), r.get("ratingsTotal")
+    ok_stars = not isinstance(stars, bool) and isinstance(stars, (int, float)) and 0 <= stars <= 5
+    ok_total = not isinstance(total, bool) and isinstance(total, int) and total >= 0
+    return {"price": _price_text(price.get("value") if isinstance(price, dict) else None),
+            "stars": stars if ok_stars else None,
+            "ratings_total": total if ok_total else None}
 
 
 def _upc(node: dict) -> str | None:
@@ -356,7 +378,8 @@ def _upc(node: dict) -> str | None:
 
 
 def parse_search(body) -> list:
-    """[{asin, title}] in result order: real ASINs and non-empty titles only, no
+    """[{asin, title, price, stars, ratings_total}] in result order (the figures as
+    _search_figures reads them): real ASINs and non-empty titles only, no
     sponsored result (Canopy's `sponsored` flag, or "Sponsored" opening the title),
     each ASIN once. Raises CanopyShapeError when the results list is missing."""
     node = _node(body, "amazonProductSearchResults")
@@ -377,7 +400,7 @@ def parse_search(body) -> list:
         if is_sponsored_name(title):
             continue
         seen.add(asin)
-        out.append({"asin": asin, "title": title.strip()})
+        out.append({"asin": asin, "title": title.strip(), **_search_figures(r)})
     return out
 
 
@@ -474,33 +497,79 @@ def screen(card: dict, strict: bool = True) -> str | None:
     return None
 
 
+# A search title whose first word is one of these (or holds a digit) does not open with
+# a brand, so it is not named as a runner-up: "6 Pack Puppy Teething Chew Toys" names
+# nothing a reader can find.
+_NOT_A_BRAND = frozenset({
+    "pet", "pets", "dog", "dogs", "cat", "cats", "puppy", "puppies", "kitten", "kittens",
+    "pack", "set", "new", "upgraded", "updated", "improved", "premium", "luxury", "large",
+    "small", "medium", "mini", "extra", "heavy", "durable", "soft", "natural", "organic",
+    "automatic", "interactive", "washable", "waterproof", "heated", "adjustable",
+    "reflective", "portable", "indestructible", "the", "a", "an"} | _GENERIC_BRANDS)
+
+
+def runner_name(title: str) -> str:
+    """A search title as a runner-up name (short_name), or "" when its first word does
+    not look like a brand."""
+    name = short_name(title)
+    first = name.split()[0] if name else ""
+    if not first or any(ch.isdigit() for ch in first) or not first[0].isalpha()             or first.lower().strip(",.:-") in _NOT_A_BRAND:
+        return ""
+    return name
+
+
+def search_screen(result: dict, query: str) -> str | None:
+    """None when a search result may be looked up as a pick, else why not: the review
+    screen on the result's own rating and review count, a price, and the topic's key
+    terms in its title. A figure the result does not carry fails (closed)."""
+    if result["stars"] is None or result["stars"] < MIN_STARS:
+        return f"rating {result['stars']} is under {MIN_STARS}"             if result["stars"] is not None else "no rating in the search result"
+    if result["ratings_total"] is None or result["ratings_total"] < MIN_RATINGS:
+        return f"fewer than {MIN_RATINGS} ratings"
+    if result["price"] is None:
+        return "no price in the search result"
+    return fit_problem(query, result["title"])
+
+
+MAX_HELD_LOGGED = 5         # search results named in the run log as held, per query
+
+
 def find_product(client: CanopyClient, query: str, exclude=frozenset()) -> dict | None:
-    """Search `query`, then look up results in order (at most MAX_LOOKUPS calls). The
-    first card that passes screen() and fit_problem() is the pick. The next such cards
-    from other brands, up to RUNNER_UPS, are its `runners_up`, named brand plus product
-    form from their own bodies. ASINs in `exclude` are skipped without a call. None when
-    nothing passes."""
-    pick, runners, brands, lookups = None, [], set(), 0
+    """Search `query` (1 call) and screen every result from the search's own fields
+    (search_screen), so no call is spent on a result that cannot win. Then look up the
+    first that passes, for the fields search does not return: stock, brand, barcode and
+    the full-size image. Sold out or unreadable moves to the next, at most MAX_LOOKUPS
+    lookups. A typical topic costs 2 calls. `runners_up` are the next passing results
+    from other brands, named from their search titles (runner_name), with no call.
+    ASINs in `exclude` are skipped. None when nothing passes."""
+    passing, held = [], []
     for r in client.search(query):
         if r["asin"] in exclude:
             continue
-        if lookups == MAX_LOOKUPS or (pick and len(runners) == RUNNER_UPS):
-            break
-        lookups += 1
+        why = search_screen(r, query)
+        if why:
+            held.append(f"{r['asin']}: {why}")
+        else:
+            passing.append(r)
+    client.skipped += held[:MAX_HELD_LOGGED]
+    if len(held) > MAX_HELD_LOGGED:
+        client.skipped.append(f"{len(held) - MAX_HELD_LOGGED} more search result(s) for "
+                              f"{(query or '')[:40]!r} held by the same screens")
+    pick = None
+    for i, r in enumerate(passing[:MAX_LOOKUPS]):
         card = client.product(r["asin"])
         if card is None:
             continue
-        why = screen(card) or fit_problem(query, card)
-        if why:
+        if why := screen(card):
             client.skipped.append(f"{r['asin']}: {why}")
             continue
-        brand = (card["brand"] or card["name"].split()[0]).lower()
-        if pick is None:
-            pick, brands = card, {brand}
-        elif brand not in brands:
-            brands.add(brand)
-            runners.append(card["runner_name"])
-    return {**pick, "runners_up": "; ".join(runners)} if pick else None
+        pick, rest = card, passing[i + 1:]
+        break
+    if pick is None:
+        return None
+    runners = pick_runners_up(pick["brand"] or pick["runner_name"], [r["title"] for r in rest],
+                              shorten=runner_name, limit=RUNNER_UPS)
+    return {**pick, "runners_up": "; ".join(runners)}
 
 
 def lookup(client: CanopyClient, query: str, asin=None, exclude=frozenset()) -> dict | None:

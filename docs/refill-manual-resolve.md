@@ -92,13 +92,17 @@ What a Canopy product looks like in `products.json`:
   about 100 characters: `Bemix Pets Reflective Cat Collar with Bell`, not the 140-character
   listing title. The brand comes from the product body (`brand`, else the `Brand Name` or
   `Brand` spec row) and is put in front when the cut title does not already carry it.
-- A search candidate is used only if it is in stock, rated at least 4.0 with at least 100
-  ratings, and says every key term of the topic's search query somewhere in its title,
-  highlights, feature bullets or categories. A pick for "breakaway cat collar with bell"
-  has to say breakaway.
-- `runners_up` are the next two candidates from other brands that pass the same screens,
-  named the same way. Each costs one product call, so a searched topic costs 1 search plus
-  up to 5 lookups (usually 4). A plan product that names an ASIN costs 1 call.
+- Search results are screened on their own fields, with no call: rated at least 4.0 with
+  at least 100 ratings, a price, and every key term of the topic's search query in the
+  title (singular and plural count as the same word). A pick for "breakaway cat collar
+  with bell" has to say breakaway in its title. A result missing a figure is held.
+- The first result that passes is looked up (1 call) for what search does not return:
+  stock, brand, barcode and the full-size image. If it is sold out or unreadable, the next
+  passing result is looked up, at most 3 lookups. A searched topic usually costs 2 calls
+  (1 search, 1 lookup). A plan product that names an ASIN costs 1 call.
+- `runners_up` are the next two passing results from other brands, named from their search
+  titles cut to product form, with no call. A title that does not open with a brand
+  ("6 Pack Puppy Teething Chew Toys") is not named.
 - No barcode, no Chewy link. HappyPet matches Chewy by GTIN only, and only one of the
   four real product bodies checked on 2026-12-07 had a UPC or GTIN row (the other three
   did not). `upc` is filled when a body

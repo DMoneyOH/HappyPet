@@ -14321,7 +14321,7 @@ class TestRefillCli(unittest.TestCase):
         self.assertEqual(rc, 0, out)
 
     def search_hits(self, *pairs):
-        return canopy_search_body([{"asin": a, "title": t} for a, t in pairs])
+        return canopy_search_body([canopy_hit(a, t) for a, t in pairs])
 
     def test_canopy_is_the_default_amazon_source_and_browser_the_alternative(self):
         parser = self.cli.build_parser()
@@ -14336,17 +14336,15 @@ class TestRefillCli(unittest.TestCase):
         self.seed_topics(self.topic())
         http, ledger = self.canopy_http(
             self.search_hits(("B0AAAAAAA1", "Acme Widget for Dogs"),
-                             ("B0AAAAAAA2", "Zeta Widget Set")),
-            canopy_product_body(title="Acme Widget for Dogs, Medium"),
-            canopy_product_body(title="Zeta Widget Set for Dogs, Blue", brand="Zeta"))
+                             ("B0AAAAAAA2", "Zeta Widget Set for Dogs, Blue")),
+            canopy_product_body(title="Acme Widget for Dogs, Medium"))
         rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
         self.assertEqual(rc, 0, out)
         self.assertIn("filled 1, dropped 0", out)
-        self.assertIn("canopy calls this run: 3", out)
+        self.assertIn("canopy calls this run: 2", out)
         self.assertEqual([r.full_url for r in http.requests], [
             "https://rest.canopyapi.co/api/amazon/search?searchTerm=widget+for+dogs&domain=US",
-            "https://rest.canopyapi.co/api/amazon/product?asin=B0AAAAAAA1&domain=US",
-            "https://rest.canopyapi.co/api/amazon/product?asin=B0AAAAAAA2&domain=US"])
+            "https://rest.canopyapi.co/api/amazon/product?asin=B0AAAAAAA1&domain=US"])
         e = json.loads(self.head.read_text(encoding="utf-8"))[2]
         self.assertEqual((e["asin"], e["name"], e["price"], e["stars"], e["image"]),
                          ("B0AAAAAAA1", "Acme Widget for Dogs", "24.99", 4.6,
@@ -14356,7 +14354,7 @@ class TestRefillCli(unittest.TestCase):
         self.assertEqual(e["runners_up"], "Zeta Widget Set for Dogs")
         self.assertRegex(e["pulled_on"], r"^\d{4}-\d{2}-\d{2}$")
         self.assertIsNone(e["chewy_url"])
-        self.assertEqual(json.loads(ledger.read_text())["count"], 3)
+        self.assertEqual(json.loads(ledger.read_text())["count"], 2)
         rc, out = self.run_cli("check", "--base", str(self.base))
         self.assertEqual(rc, 0, out)
 
@@ -14392,7 +14390,7 @@ class TestRefillCli(unittest.TestCase):
 
     def test_a_candidate_that_fails_the_screen_drops_the_topic_with_a_reason(self):
         self.seed_topics(self.topic())
-        self.canopy_http(self.search_hits(("B0AAAAAAA1", "Acme Widget")),
+        self.canopy_http(self.search_hits(("B0AAAAAAA1", "Acme Widget for Dogs")),
                          canopy_product_body(rating=3.5))
         result = self.base.parent / "result.json"
         rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base),
@@ -14407,9 +14405,10 @@ class TestRefillCli(unittest.TestCase):
                          self.topic(topic="best-other-widget", keyword="other widget for pets",
                                     amazon_search_query="other widget"))
         http, _ = self.canopy_http(
-            self.search_hits(("B0QUEUED00", "Queued Widget"), ("B0AAAAAAA1", "Acme Widget")),
+            self.search_hits(("B0QUEUED00", "Queued Widget for Dogs"),
+                             ("B0AAAAAAA1", "Acme Widget for Dogs")),
             canopy_product_body(),
-            self.search_hits(("B0AAAAAAA1", "Acme Widget"), ("B0AAAAAAA2", "Zeta Widget")),
+            self.search_hits(("B0AAAAAAA1", "Acme Other Widget"), ("B0AAAAAAA2", "Zeta Other Widget")),
             canopy_product_body(title="Zeta Other Widget Medium", brand="Zeta"))
         rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
         self.assertEqual(rc, 0, out)
@@ -14420,14 +14419,13 @@ class TestRefillCli(unittest.TestCase):
     def test_a_search_over_real_long_titles_fills_instead_of_dropping_on_runners_up(self):
         # The 12-07 live test: both searched topics were dropped with "runners_up is
         # too long" because the two other titles were joined whole.
-        self.seed_topics(self.topic())
+        # Runner-ups come from the search titles (no lookup since 12-07); the one title
+        # that never says puppy fails the fit screen and is not named.
+        self.seed_topics(self.topic(amazon_search_query="puppy teething"))
         self.canopy_http(
-            self.search_hits(("B0AAAAAAA1", "Acme Widget for Dogs"),
-                             ("B0AAAAAAA2", LONG_TITLE_XIUGOAL), ("B0AAAAAAA3", LONG_TITLE_NBONE),
-                             ("B0AAAAAAA4", INCH_TITLE)),
-            canopy_product_body(title=LONG_TITLE_BEIKER, brand="Beiker"),
-            canopy_product_body(title=LONG_TITLE_XIUGOAL, brand="XIUGOAL"),
-            canopy_product_body(title=LONG_TITLE_NBONE, brand="N-Bone"))
+            self.search_hits(("B0AAAAAAA1", LONG_TITLE_BEIKER), ("B0AAAAAAA4", INCH_TITLE),
+                             ("B0AAAAAAA2", LONG_TITLE_XIUGOAL), ("B0AAAAAAA3", LONG_TITLE_NBONE)),
+            canopy_product_body(title=LONG_TITLE_BEIKER, brand="Beiker"))
         rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
         self.assertEqual(rc, 0, out)
         self.assertIn("filled 1, dropped 0", out)
@@ -14500,7 +14498,7 @@ class TestRefillCli(unittest.TestCase):
         self.seed_topics(self.topic(),
                          self.topic(topic="best-other-widget", keyword="other widget for pets",
                                     amazon_search_query="other widget"))
-        self.canopy_http(self.search_hits(("B0AAAAAAA1", "Acme Widget")),
+        self.canopy_http(self.search_hits(("B0AAAAAAA1", "Acme Widget for Dogs")),
                          canopy_product_body(), 429)     # topic 1 fills, topic 2's search 429s
         before = self.head.read_bytes()
         rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
@@ -14523,7 +14521,7 @@ class TestRefillCli(unittest.TestCase):
 
     def test_the_monthly_quota_aborts_before_the_call_that_would_exceed_it(self):
         self.seed_topics(self.topic())
-        http, ledger = self.canopy_http(self.search_hits(("B0AAAAAAA1", "Acme Widget")),
+        http, ledger = self.canopy_http(self.search_hits(("B0AAAAAAA1", "Acme Widget for Dogs")),
                                         canopy_product_body(), quota=1)
         before = self.head.read_bytes()
         rc, out = self.run_cli("resolve", "--plan", str(self.plan), "--base", str(self.base))
@@ -17865,6 +17863,16 @@ def canopy_search_body(results):
         "results": results, "pageInfo": {"hasNextPage": False}}}}
 
 
+def canopy_hit(asin, title, **over):
+    """One organic search result, with the figures a real one carries (the 12-07
+    capture: price, rating, ratingsTotal, a thumbnail, sponsored)."""
+    hit = {"asin": asin, "title": title, "sponsored": False, "rating": 4.6,
+           "ratingsTotal": 1234, "mainImageUrl": "https://m.media-amazon.com/images/I/x._AC_UL320_.jpg",
+           "price": {"symbol": "$", "value": 24.99, "currency": "USD", "display": "$24.99"}}
+    hit.update(over)
+    return hit
+
+
 class RaisesOnRead:
     """A scripted step: the request is answered, then reading the body fails."""
 
@@ -18011,10 +18019,22 @@ class TestCanopyParsers(unittest.TestCase):
             {"asin": "B0AAAAAAA6", "title": "Paid Placement Widget", "sponsored": True},
             {"asin": "B0AAAAAAA7", "title": "Organic Widget", "sponsored": False},
             {"asin": "B0AAAAAAA1", "title": "First Widget Thing again"}])
+        none = {"price": None, "stars": None, "ratings_total": None}
         self.assertEqual(cs.parse_search(body), [
-            {"asin": "B0AAAAAAA1", "title": "First Widget Thing"},
-            {"asin": "B0AAAAAAA5", "title": "Fifth Widget Thing"},
-            {"asin": "B0AAAAAAA7", "title": "Organic Widget"}])
+            {"asin": "B0AAAAAAA1", "title": "First Widget Thing", **none},
+            {"asin": "B0AAAAAAA5", "title": "Fifth Widget Thing", **none},
+            {"asin": "B0AAAAAAA7", "title": "Organic Widget", **none}])
+
+    def test_search_results_carry_their_price_rating_and_review_count(self):
+        import canopy_source as cs
+        body = canopy_search_body([canopy_hit("B0AAAAAAA1", "Acme Widget"),
+                                   canopy_hit("B0AAAAAAA2", "Beta Widget", rating=4,
+                                              ratingsTotal=0, price={"value": 19.999})])
+        self.assertEqual(cs.parse_search(body), [
+            {"asin": "B0AAAAAAA1", "title": "Acme Widget", "price": "24.99", "stars": 4.6,
+             "ratings_total": 1234},
+            {"asin": "B0AAAAAAA2", "title": "Beta Widget", "price": "20.00", "stars": 4,
+             "ratings_total": 0}])
 
     def test_search_shape_errors(self):
         import canopy_source as cs
@@ -18595,10 +18615,17 @@ class TestAmazonCommon(unittest.TestCase):
 
 
 class TestCanopyFindProduct(unittest.TestCase):
-    def search_results(self, *pairs):
-        return canopy_search_body([{"asin": a, "title": t} for a, t in pairs])
+    """find_product screens search results on their own fields and spends a product
+    lookup only on the result it picks: a typical topic costs 2 calls (it cost 1 + 4 or
+    1 + 5 before 12-07, when every candidate and runner-up was looked up)."""
 
-    def run_find(self, script, query="widget for dogs", exclude=()):
+    QUERY = "widget for dogs"
+
+    def search_results(self, *hits):
+        return canopy_search_body([canopy_hit(h[0], h[1], **(h[2] if len(h) > 2 else {}))
+                                   for h in hits])
+
+    def run_find(self, script, query=QUERY, exclude=()):
         import datetime
         import canopy_source as cs
         http = FakeCanopyHTTP(*script)
@@ -18609,85 +18636,149 @@ class TestCanopyFindProduct(unittest.TestCase):
         c = cs.CanopyClient(api_key="k", ledger=ledger, opener=http)
         return cs.find_product(c, query, exclude=set(exclude)), c, http
 
-    def test_takes_the_first_candidate_that_passes_the_screen_then_other_brand_runners_up(self):
+    def test_a_topic_costs_one_search_and_one_lookup_with_runner_ups_from_the_search(self):
         found, c, http = self.run_find([
-            self.search_results(("B0AAAAAAA1", "Acme Widget"), ("B0AAAAAAA2", "Zeta Widget"),
-                                ("B0AAAAAAA3", "Acme Widget Pro"), ("B0AAAAAAA4", "Yoyo Widget"),
-                                ("B0AAAAAAA5", "Xeno Widget"), ("B0AAAAAAA6", "Wex Widget")),
-            canopy_product_body(rating=3.9),                                 # 1: too low
-            canopy_product_body(title="Zeta Widget Medium", brand="Zeta"),   # 2: the pick
-            canopy_product_body(title="Acme Widget Pro, Large", brand="Acme"),     # 3: runner-up
-            canopy_product_body(title="Yoyo Widget Mini, Blue", brand="Yoyo"),   # 4: runner-up
-        ])
-        self.assertEqual(found["asin"], "B0AAAAAAA2")
-        self.assertEqual(found["name"], "Zeta Widget Medium")
-        self.assertEqual(c.calls, 1 + 4)         # the search, then four lookups; two runners stop it
-        self.assertEqual(found["runners_up"], "Acme Widget Pro; Yoyo Widget Mini")
-        self.assertEqual(c.skipped, ["B0AAAAAAA1: rating 3.9 is under 4.0"])
+            self.search_results(("B0AAAAAAA1", "Acme Widget for Dogs"),
+                                ("B0AAAAAAA2", "Zeta Widget for Dogs, Large"),
+                                ("B0AAAAAAA3", "Yoyo Widget for Dogs - Blue"),
+                                ("B0AAAAAAA4", "Xeno Widget for Dogs")),
+            canopy_product_body()])
+        self.assertEqual(c.calls, 2)
+        self.assertEqual([r.full_url.split("?")[0].rsplit("/", 1)[1] for r in http.requests],
+                         ["search", "product"])
+        self.assertIn("asin=B0AAAAAAA1", http.requests[1].full_url)
+        self.assertEqual(found["asin"], "B0AAAAAAA1")
+        self.assertEqual(found["image"], CANOPY_GOOD_IMAGE)       # the body's, not the thumbnail
+        self.assertEqual(found["runners_up"], "Zeta Widget for Dogs; Yoyo Widget for Dogs")
+        self.assertEqual(c.skipped, [])
 
-    def test_runner_ups_are_other_brands_that_pass_the_same_screens(self):
+    def test_results_that_fail_the_screens_cost_no_lookup(self):
+        found, c, http = self.run_find([
+            self.search_results(
+                ("B0AAAAAAA1", "Acme Widget for Dogs", {"rating": 3.9}),
+                ("B0AAAAAAA2", "Beta Widget for Dogs", {"ratingsTotal": 99}),
+                ("B0AAAAAAA3", "Gamma Widget for Dogs", {"rating": None}),
+                ("B0AAAAAAA4", "Delta Widget for Dogs", {"ratingsTotal": None}),
+                ("B0AAAAAAA5", "Eps Widget for Dogs", {"price": None}),
+                ("B0AAAAAAA6", "Zeta Gadget for Dogs"),
+                ("B0AAAAAAA7", "Omega Widget for Dogs")),
+            canopy_product_body(asin="B0AAAAAAA7")])
+        self.assertEqual(found["asin"], "B0AAAAAAA7")
+        self.assertEqual(c.calls, 2)
+        self.assertEqual(c.skipped, [
+            "B0AAAAAAA1: rating 3.9 is under 4.0", "B0AAAAAAA2: fewer than 100 ratings",
+            "B0AAAAAAA3: no rating in the search result", "B0AAAAAAA4: fewer than 100 ratings",
+            "B0AAAAAAA5: no price in the search result",
+            "1 more search result(s) for 'widget for dogs' held by the same screens"])
+
+    def test_mistyped_search_figures_fail_closed(self):
+        for over in ({"rating": "4.6"}, {"rating": True}, {"rating": 5.5},
+                     {"ratingsTotal": "1234"}, {"ratingsTotal": True}, {"ratingsTotal": -1},
+                     {"price": {"value": "24.99"}}, {"price": {"value": 0}}, {"price": 24.99},
+                     {"price": {"display": "$24.99"}}):
+            with self.subTest(over=over):
+                hit = canopy_hit("B0AAAAAAA1", "Acme Widget for Dogs")
+                hit.update(over)
+                found, c, _ = self.run_find([canopy_search_body([hit])])
+                self.assertIsNone(found)
+                self.assertEqual(c.calls, 1)
+
+    def test_the_fit_screen_reads_the_search_title(self):
         found, c, _ = self.run_find([
-            self.search_results(*[(f"B0AAAAAAA{i}", f"Brand{i} Widget") for i in range(1, 7)]),
-            canopy_product_body(brand="Acme"),                            # pick
-            canopy_product_body(brand="acme", title="Acme Widget Two"),   # same brand: skipped
-            canopy_product_body(brand="Beta", title="Beta Widget", isInStock=False),   # out
-            canopy_product_body(brand="Gamma", title="Gamma Widget One"),  # runner-up 1
-            canopy_product_body(brand="Delta", title="Delta Widget One"),  # runner-up 2 (5th lookup)
-        ])
-        self.assertEqual(found["runners_up"], "Gamma Widget One; Delta Widget One")
-        self.assertEqual(c.calls, 1 + 5)
+            self.search_results(("B0AAAAAAA1", "Acme Gadget for Cats"),
+                                ("B0AAAAAAA2", "Zeta Widget for Puppies and Dogs")),
+            canopy_product_body(asin="B0AAAAAAA2", title="Zeta Widget", brand="Zeta")],
+            query="widget for puppy dogs")
+        self.assertEqual(found["asin"], "B0AAAAAAA2")
+        self.assertEqual(c.calls, 2)
+        self.assertEqual(c.skipped, ["B0AAAAAAA1: does not mention widget, puppy, dogs"])
+
+    def test_a_sold_out_or_unreadable_pick_moves_to_the_next_result(self):
+        found, c, _ = self.run_find([
+            self.search_results(("B0AAAAAAA1", "Acme Widget for Dogs"),
+                                ("B0AAAAAAA2", "Beta Widget for Dogs"),
+                                ("B0AAAAAAA3", "Gamma Widget for Dogs"),
+                                ("B0AAAAAAA4", "Delta Widget for Dogs")),
+            canopy_product_body(isInStock=False), 404,
+            canopy_product_body(title="Gamma Widget for Dogs", brand="Gamma")])
+        self.assertEqual(found["asin"], "B0AAAAAAA3")
+        self.assertEqual(c.calls, 4)
+        self.assertEqual(c.skipped, ["B0AAAAAAA1: out of stock"])
+        # only results after the pick are runner-ups; the sold-out one ahead is not
+        self.assertEqual(found["runners_up"], "Delta Widget for Dogs")
+
+    def test_the_lookup_body_is_screened_again(self):
+        found, c, _ = self.run_find([
+            self.search_results(("B0AAAAAAA1", "Acme Widget for Dogs")),
+            canopy_product_body(rating=3.5)])
+        self.assertIsNone(found)
+        self.assertEqual(c.skipped, ["B0AAAAAAA1: rating 3.5 is under 4.0"])
+
+    def test_at_most_three_product_lookups_per_query(self):
+        found, c, _ = self.run_find([
+            self.search_results(*[(f"B0AAAAAAA{i}", f"Brand{i} Widget for Dogs")
+                                  for i in range(1, 9)]),
+            *[canopy_product_body(isInStock=False)] * 3])
+        self.assertIsNone(found)
+        self.assertEqual(c.calls, 1 + 3)
+
+    def test_runner_ups_are_other_brands_whose_titles_open_with_a_brand(self):
+        found, c, _ = self.run_find([
+            self.search_results(("B0AAAAAAA1", "Acme Widget for Dogs"),
+                                ("B0AAAAAAA2", "ACME Widget for Dogs Two"),      # pick's brand
+                                ("B0AAAAAAA3", "6 Pack Widget for Dogs"),         # no brand
+                                ("B0AAAAAAA4", "Upgraded Widget for Dogs"),       # no brand
+                                ("B0AAAAAAA5", "Beta Widget for Cats"),           # fails fit
+                                ("B0AAAAAAA6", "Gamma Widget for Dogs", {"rating": 3.0}),
+                                ("B0AAAAAAA7", "Delta Widget for Dogs, Blue"),
+                                ("B0AAAAAAA8", "Delta Widget for Dogs, Red"),     # Delta again
+                                ("B0AAAAAAA9", "Kappa Widget for Dogs")),
+            canopy_product_body()])
+        self.assertEqual(found["runners_up"], "Delta Widget for Dogs; Kappa Widget for Dogs")
+        self.assertEqual(c.calls, 2)
+
+    def test_the_picks_brand_from_its_body_rules_out_its_own_runner_ups(self):
+        # The pick's title opens "6 Pack", its body says CGBD; a CGBD title is no runner-up.
+        found, _, _ = self.run_find([
+            self.search_results(("B0AAAAAAA1", "6 Pack Widget for Dogs"),
+                                ("B0AAAAAAA2", "CGBD Widget for Dogs Large"),
+                                ("B0AAAAAAA3", "Zeta Widget for Dogs")),
+            canopy_product_body(title="6 Pack Widget for Dogs", brand="CGBD")])
+        self.assertEqual(found["runners_up"], "Zeta Widget for Dogs")
+
+    def test_runner_name_keeps_brand_led_titles_only(self):
+        import canopy_source as cs
+        self.assertEqual(cs.runner_name(LONG_TITLE_NBONE), "N-Bone Puppy Teething Sticks")
+        self.assertEqual(cs.runner_name("Nylabone Puppy Pacifier Chew Toy"),
+                         "Nylabone Puppy Pacifier Chew Toy")
+        for title in ("6 Pack Puppy Teething Chew Toys, Soft", "20 Pack Luxury Puppy Toys",
+                      "Dog Crate Pad, Washable", "Upgraded Cat Tree", "2-Pack Dog Bowls",
+                      "Generic Dog Bed", "", "  ", "(New) Dog Bed"):
+            with self.subTest(title=title):
+                self.assertEqual(cs.runner_name(title), "")
 
     def test_a_pick_with_no_other_brand_candidate_has_empty_runners_up(self):
         found, _, _ = self.run_find([
-            self.search_results(("B0AAAAAAA1", "Acme Widget"), ("B0AAAAAAA2", "Acme Widget Two")),
-            canopy_product_body(), canopy_product_body(title="Acme Widget Two")])
+            self.search_results(("B0AAAAAAA1", "Acme Widget for Dogs"),
+                                ("B0AAAAAAA2", "Acme Widget for Dogs Two")),
+            canopy_product_body()])
         self.assertEqual(found["runners_up"], "")
-
-    def test_the_candidate_must_mention_the_topics_key_terms(self):
-        # A pick for 'widget for dogs' that never says widget is skipped, however well it
-        # rates; the next one that does is taken.
-        found, c, _ = self.run_find([
-            self.search_results(("B0AAAAAAA1", "Acme Gadget"), ("B0AAAAAAA2", "Zeta Widget")),
-            canopy_product_body(title="Acme Gadget for Cats", featureBullets=["A gadget"],
-                                categories=[]),
-            canopy_product_body(title="Zeta Widget", brand="Zeta"),
-            ])
-        self.assertEqual(found["asin"], "B0AAAAAAA2")
-        self.assertEqual(c.skipped, ["B0AAAAAAA1: does not mention widget, dogs"])
-    def test_screens_out_of_stock_few_reviews_and_missing_review_counts(self):
-        for over in ({"isInStock": False}, {"ratingsTotal": 99}, {"ratingsTotal": None},
-                     {"rating": 3.99}):
-            with self.subTest(over=over):
-                found, c, _ = self.run_find([
-                    self.search_results(("B0AAAAAAA1", "Acme Widget")),
-                    canopy_product_body(**over)])
-                self.assertIsNone(found)
 
     def test_boundaries_pass(self):
         found, _, _ = self.run_find([
-            self.search_results(("B0AAAAAAA1", "Acme Widget")),
+            self.search_results(("B0AAAAAAA1", "Acme Widget for Dogs",
+                                 {"rating": 4.0, "ratingsTotal": 100})),
             canopy_product_body(rating=4.0, ratingsTotal=100)])
         self.assertEqual(found["asin"], "B0AAAAAAA1")
 
-    def test_at_most_five_product_lookups_per_query(self):
-        found, c, http = self.run_find([
-            self.search_results(*[(f"B0AAAAAAA{i}", f"Brand{i} Widget") for i in range(1, 9)]),
-            *[canopy_product_body(rating=3.0)] * 5])
-        self.assertIsNone(found)
-        self.assertEqual(c.calls, 1 + 5)
     def test_excluded_asins_are_skipped_without_a_call(self):
-        found, c, _ = self.run_find([
-            self.search_results(("B0AAAAAAA1", "Acme Widget"), ("B0AAAAAAA2", "Zeta Widget")),
-            canopy_product_body()], exclude={"B0AAAAAAA1"})
+        found, c, http = self.run_find([
+            self.search_results(("B0AAAAAAA1", "Acme Widget for Dogs"),
+                                ("B0AAAAAAA2", "Zeta Widget for Dogs")),
+            canopy_product_body(asin="B0AAAAAAA2")], exclude={"B0AAAAAAA1"})
         self.assertEqual(found["asin"], "B0AAAAAAA2")
         self.assertEqual(c.calls, 2)
-
-    def test_a_not_found_or_malformed_candidate_moves_on(self):
-        found, c, _ = self.run_find([
-            self.search_results(("B0AAAAAAA1", "Acme Widget"), ("B0AAAAAAA2", "Zeta Widget"),
-                                ("B0AAAAAAA3", "Yoyo Widget")),
-            404, {"weird": 1}, canopy_product_body()])
-        self.assertEqual(found["asin"], "B0AAAAAAA3")
+        self.assertIn("asin=B0AAAAAAA2", http.requests[1].full_url)
 
     def test_no_results_costs_one_call_and_finds_nothing(self):
         found, c, _ = self.run_find([canopy_search_body([])])
@@ -18697,7 +18788,7 @@ class TestCanopyFindProduct(unittest.TestCase):
     def test_a_fatal_status_mid_run_propagates(self):
         import canopy_source as cs
         with self.assertRaises(cs.CanopyQuotaError):
-            self.run_find([self.search_results(("B0AAAAAAA1", "Acme Widget")), 429])
+            self.run_find([self.search_results(("B0AAAAAAA1", "Acme Widget for Dogs")), 429])
 
     def run_lookup(self, script, query="widget for dogs", asin=None):
         import datetime
@@ -18728,8 +18819,8 @@ class TestCanopyFindProduct(unittest.TestCase):
         for asin in (None, "NEEDS_ASIN", "", "b0abcd1234", 7):
             with self.subTest(asin=asin):
                 card, c, http = self.run_lookup(
-                    [self.search_results(("B0AAAAAAA1", "Acme Widget")), canopy_product_body()],
-                    asin=asin)
+                    [self.search_results(("B0AAAAAAA1", "Acme Widget for Dogs")),
+                     canopy_product_body()], asin=asin)
                 self.assertEqual(card["asin"], "B0AAAAAAA1")
                 self.assertIn("/search?", http.requests[0].full_url)
 
@@ -18767,6 +18858,15 @@ class TestCanopyRealBodies(unittest.TestCase):
                 # result; the organic entry is the one that stays.
                 organic = {r["asin"] for r in listed if not r.get("sponsored")}
                 self.assertEqual({r["asin"] for r in results}, organic)
+                # The figures find_product screens on are read off the real results.
+                raw = {r["asin"]: r for r in listed if not r.get("sponsored")}
+                for r in results:
+                    src = raw[r["asin"]]
+                    self.assertEqual(r["stars"], src.get("rating"))
+                    self.assertEqual(r["ratings_total"], src.get("ratingsTotal"))
+                    value = (src.get("price") or {}).get("value")
+                    self.assertEqual(r["price"], f"{value:.2f}" if value else None)
+                self.assertTrue(all(r["stars"] is not None for r in results))
         for p in products:
             with self.subTest(p.name):
                 asin = p.stem.split("_", 1)[1]
