@@ -18,8 +18,11 @@ charge it today; correct it by hand if the dashboard shows +1.
                                  Canopy's GraphQL examples show, so the one shot cannot
                                  fail on a field name
   --fields refresh               canopy_source.REFRESH_FIELDS, the fields
-                                 canopy_refresh.py --graphql-batch asks for; a clean
-                                 answer confirms those names too
+                                 canopy_refresh.py --graphql-batch asks for. A clean
+                                 answer (no GraphQL error, all 3 products back, each
+                                 readable by canopy_source.parse_figures) records a
+                                 marker beside the ledger; canopy_refresh.py refuses
+                                 --graphql-batch --apply until that marker is there
 
 ASINs: three on the command line, or by default the first three real ones in
 products.json. Output: the ledger count before and after, how many of the three came
@@ -30,7 +33,9 @@ from CANOPY_API_KEY, goes out only as the API-KEY header and is never printed or
 
 Run it from the repo root with the key injected, for example:
   with-secrets.ps1 -Manifest <manifest holding CANOPY_API_KEY> -Only -ById -- \\
-      python probe_canopy_batch.py
+      python probe_canopy_batch.py                   # the measurement run
+      python probe_canopy_batch.py --fields refresh  # unlocks canopy_refresh --graphql-batch
+Each run is 3 ledger calls.
 Exit: 0 answered; 1 bad arguments; 2 Canopy abort (nothing saved).
 """
 import argparse
@@ -40,6 +45,7 @@ from pathlib import Path
 
 import canopy_source
 from amazon_common import ASIN_RE
+from json_io import CorruptJSONError, read_json
 
 REPO_DIR = Path(__file__).resolve().parent
 DEFAULT_OUT = REPO_DIR / "_test_fixtures" / "canopy"
@@ -50,8 +56,10 @@ COUNT = 3
 
 def default_asins(products_path: Path) -> list:
     try:
-        products = json.loads(products_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        products = read_json(products_path, default=[])
+    except (OSError, CorruptJSONError):
+        return []
+    if not isinstance(products, list):
         return []
     asins = [e.get("asin") for e in products if isinstance(e, dict)]
     return list(dict.fromkeys(a for a in asins if isinstance(a, str) and ASIN_RE.fullmatch(a)))[:COUNT]
@@ -74,7 +82,20 @@ def probe(client, asins: list, fields: str, out_dir: Path) -> dict:
     messages = [str(e.get("message") if isinstance(e, dict) else e)[:200] for e in errors[:3]]
     out_dir.mkdir(parents=True, exist_ok=True)
     return {"before": before, "after": after, "returned": returned, "errors": len(errors),
-            "messages": messages, "body": text}
+            "messages": messages, "body": text,
+            "readable": _all_readable(data, asins)}
+
+
+def _all_readable(data, asins: list) -> bool:
+    """True when every alias holds a product canopy_source.parse_figures accepts."""
+    if not isinstance(data, dict):
+        return False
+    try:
+        for i, asin in enumerate(asins):
+            canopy_source.parse_figures(data.get(f"p{i}"), asin)
+    except canopy_source.CanopyShapeError:
+        return False
+    return True
 
 
 def main(argv=None) -> int:
@@ -107,6 +128,15 @@ def main(argv=None) -> int:
     for m in result["messages"]:
         print(f"  error (Canopy's text): {m}")
     print(f"raw body: {saved}")
+    clean = (args.fields == "refresh" and result["errors"] == 0
+             and result["returned"] == COUNT and result["readable"])
+    if clean:
+        canopy_source.record_batch_probe(client.ledger)
+        print("clean answer for the refresh fields: recorded, canopy_refresh.py "
+              "--graphql-batch --apply is allowed")
+    elif args.fields == "refresh":
+        print("not a clean answer for the refresh fields: nothing recorded, "
+              "--graphql-batch --apply stays refused")
     print("Now read the Canopy dashboard: +1 means a batch is one request, "
           f"+{COUNT} means one per product.")
     return 0

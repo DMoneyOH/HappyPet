@@ -85,6 +85,9 @@ Environment variables:
 - `CANOPY_USAGE_FILE`: the usage ledger, `{"month", "count"}`. Default
   `~/happypet-refill/work/canopy-usage.json`. Written before each call; a call that would pass
   the quota is refused. Canopy shows no usage figure, so this local count is the only one.
+  The count is updated under a lock file beside it (`canopy-usage.json.lock`), so a refill and
+  a refresh running at once each record their calls. If the lock stays busy for 5 seconds the
+  call is not sent; a lock older than 30 seconds is taken as left by a dead process.
 
 What a Canopy product looks like in `products.json`:
 
@@ -134,13 +137,18 @@ python canopy_refresh.py --budget 5 --apply # spend up to 5 calls (key injected)
 - Plan: entries with a real ASIN last checked at least `--min-age-days` ago (default 7),
   least recently checked first, ties in queue order, as many as fit in
   min(`--budget` (default 10), calls left this month in the ledger). Every entry left out
-  is listed with the reason: over budget, pulled recently, or no ASIN yet.
+  is listed with the reason: over budget, pulled recently, no ASIN yet, or its post already
+  exists in `_posts/` (published or a DRAFT: the publisher removes the entry, so no call is
+  spent on it).
 - Per entry it writes `price`, `stars`, `ratings_total`, `in_stock` and `pulled_on`, and
   nothing else. Price, stars, review count and `pulled_on` change together from one
-  response or not at all. A response without a price or rating keeps the old figures and
-  their old date. A sold-out product gets `in_stock: false` and is reported as needing a
-  new pick. Nothing reads `in_stock` yet: `generate_posts.py` still publishes a sold-out
-  pick, so act on the report.
+  response or not at all. A response missing any of the price, the rating or the review
+  count keeps all the old figures and their old date. A sold-out product gets
+  `in_stock: false` and is reported as needing a new pick. Nothing reads `in_stock` yet:
+  `generate_posts.py` still publishes a sold-out pick, so act on the report.
+- A refreshed product that no longer passes the review screen (4.0 stars, 100 ratings, the
+  same screen a search result passes) keeps its new figures and is listed as BELOW THE REVIEW
+  SCREEN. It is not removed: decide whether the pick still stands.
 - Every entry asked about gets `checked_on` (today), whatever came back. "Last checked"
   is the later of `pulled_on` and `checked_on`, so a product Canopy cannot answer for is
   not bought again on the next run.
@@ -165,3 +173,9 @@ Canopy's GraphQL examples show by default; `--fields refresh` asks for the refre
 fields (`asin isInStock rating ratingsTotal price { value }`), which are the REST body's
 names and unconfirmed on GraphQL until that run answers cleanly. The raw body is saved to
 `_test_fixtures/canopy/` (gitignored).
+
+`canopy_refresh.py --graphql-batch --apply` is refused (exit 1, nothing sent) until a
+`--fields refresh` probe has answered cleanly: no GraphQL error, all 3 products back, each
+readable. A clean run leaves `canopy-batch-probe.json` beside the usage ledger, naming the
+fields it asked for. If `REFRESH_FIELDS` changes later, the marker no longer matches and
+the probe runs again. The plan alone (no `--apply`) and the REST path are not held back.

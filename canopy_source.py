@@ -43,6 +43,7 @@ import http.client
 import json
 import os
 import re
+import time
 import unicodedata
 import urllib.error
 import urllib.parse
@@ -120,8 +121,61 @@ def default_usage_path() -> Path:
     return Path(raw) if raw else Path.home() / "happypet-refill" / "work" / "canopy-usage.json"
 
 
+LOCK_WAIT_SECONDS = 5.0     # how long reserve waits for another process's turn
+STALE_LOCK_SECONDS = 30     # a lock file older than this belongs to a dead process
+
+
+class _LedgerLock:
+    """A lock file next to the ledger, created exclusively, so two processes cannot both
+    read the count and each write back their own +n. The pattern of muse_needs.py. A
+    lock older than STALE_LOCK_SECONDS is cleared. If the turn does not come within
+    LOCK_WAIT_SECONDS, or the lock cannot be made, raises CanopyBudgetError: the call is
+    not sent and nothing is recorded."""
+
+    def __init__(self, path: Path):
+        self.path = path.with_name(path.name + ".lock")
+
+    def __enter__(self):
+        deadline = time.monotonic() + LOCK_WAIT_SECONDS
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise CanopyBudgetError(f"cannot lock the usage file ({type(exc).__name__}): "
+                                    f"{self.path}") from None
+        while True:
+            try:
+                os.close(os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+                return self
+            except (FileExistsError, PermissionError):
+                # PermissionError: on Windows a lock file another process is deleting
+                # right now refuses a new create. The same wait covers both.
+                try:
+                    if time.time() - self.path.stat().st_mtime > STALE_LOCK_SECONDS:
+                        self.path.unlink()
+                        continue
+                except FileNotFoundError:
+                    continue            # released between our two looks: take it now
+                except OSError:
+                    pass
+                if time.monotonic() >= deadline:
+                    raise CanopyBudgetError(
+                        f"the usage file is busy: another Canopy run holds {self.path}; "
+                        "nothing sent, try again") from None
+                time.sleep(0.05)
+            except OSError as exc:
+                raise CanopyBudgetError(f"cannot lock the usage file ({type(exc).__name__}): "
+                                        f"{self.path}") from None
+
+    def __exit__(self, *exc):
+        try:
+            self.path.unlink()
+        except OSError:
+            pass
+
+
 class UsageLedger:
-    """Calls made this calendar month, in one small JSON file: {"month", "count"}."""
+    """Calls made this calendar month, in one small JSON file: {"month", "count"}.
+    reserve() reads and rewrites it under a lock file (_LedgerLock)."""
 
     MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
@@ -164,17 +218,18 @@ class UsageLedger:
         quota, writing nothing."""
         if isinstance(n, bool) or not isinstance(n, int) or n < 1:
             raise ValueError(f"reserve needs a whole number of calls from 1, not {n!r}")
-        used = self.used()
-        if used >= self.quota:
-            raise CanopyBudgetError(
-                f"monthly quota reached: {used} of {self.quota} Canopy calls used in "
-                f"{self.month()}; refusing to send another")
-        if used + n > self.quota:
-            raise CanopyBudgetError(
-                f"not enough quota left: {used} of {self.quota} Canopy calls used in "
-                f"{self.month()}, this request needs {n}; refusing to send it")
-        self._write({"month": self.month(), "count": used + n})
-        return used + n
+        with _LedgerLock(self.path):
+            used = self.used()
+            if used >= self.quota:
+                raise CanopyBudgetError(
+                    f"monthly quota reached: {used} of {self.quota} Canopy calls used in "
+                    f"{self.month()}; refusing to send another")
+            if used + n > self.quota:
+                raise CanopyBudgetError(
+                    f"not enough quota left: {used} of {self.quota} Canopy calls used in "
+                    f"{self.month()}, this request needs {n}; refusing to send it")
+            self._write({"month": self.month(), "count": used + n})
+            return used + n
 
     def _write(self, data: dict) -> None:
         tmp = self.path.with_name(self.path.name + ".tmp")
@@ -244,17 +299,6 @@ def product_name(title: str, brand: str | None, limit: int) -> str:
     return name
 
 
-def _fit_text(node: dict, title: str) -> str:
-    """What a topic's key terms are looked for in: the title, the highlights, the
-    feature bullets and the category names, lower case."""
-    bullets = node.get("featureBullets")
-    cats = node.get("categories")
-    parts = [title, node.get("itemHighlights")]
-    parts += [b for b in bullets] if isinstance(bullets, list) else []
-    parts += [c.get("name") for c in cats if isinstance(c, dict)] if isinstance(cats, list) else []
-    return " ".join(p for p in parts if isinstance(p, str)).lower()
-
-
 _FIT_STOP = frozenset({"for", "with", "and", "the", "of", "in", "on", "a", "an", "to", "best",
                        "by", "from", "or", "at", "as", "your", "you", "it", "is"})
 
@@ -277,18 +321,17 @@ def _stem(word: str) -> str:
     return word
 
 
-def fit_problem(query: str, text: str | dict) -> str | None:
+def fit_problem(query: str, text: str) -> str | None:
     """None when every key term of the topic's search query (its words but the joining
-    ones, plurals folded) appears in `text`: a search title, or a card, whose title,
-    highlights, feature bullets and categories count. Else which ones do not, as the
-    query spells them. A pick for 'breakaway cat collar' has to say breakaway."""
-    text = text.get("fit_text", "") if isinstance(text, dict) else (text or "")
+    ones, plurals folded) appears in `text`, a search result's title. Else which ones do
+    not, as the query spells them. A pick for 'breakaway cat collar' has to say
+    breakaway."""
     words = re.findall(r"[a-z0-9]+", (query or "").lower())
     need = {}
     for w in words:
         if w not in _FIT_STOP and len(w) > 1:
             need.setdefault(_stem(w), w)
-    have = {_stem(w) for w in re.findall(r"[a-z0-9]+", text.lower())}
+    have = {_stem(w) for w in re.findall(r"[a-z0-9]+", (text or "").lower())}
     missing = [w for t, w in need.items() if t not in have]
     return f"does not mention {', '.join(missing)}" if missing else None
 
@@ -347,8 +390,7 @@ def parse_product(body, asin: str) -> dict | None:
             "price": cents, "stars": stars,
             "ratings_total": total, "in_stock": in_stock, "upc": _upc(node),
             "brand": brand, "title": title,
-            "runner_name": product_name(title, brand, NAME_SHORT_MAX),
-            "fit_text": _fit_text(node, title)}
+            "runner_name": product_name(title, brand, NAME_SHORT_MAX)}
 
 
 def _price_text(value) -> str | None:
@@ -452,6 +494,37 @@ def batch_query(count: int, fields: str = REFRESH_FIELDS) -> str:
 def batch_charge(count: int) -> int:
     """Ledger calls charged for one GraphQL request naming `count` products."""
     return count if GRAPHQL_CHARGE_PER_PRODUCT else 1
+
+
+PROBE_MARKER = "canopy-batch-probe.json"
+
+
+def _probe_marker(ledger: UsageLedger) -> Path:
+    return ledger.path.with_name(PROBE_MARKER)
+
+
+def record_batch_probe(ledger: UsageLedger, fields: str = REFRESH_FIELDS) -> None:
+    """Leave the marker beside the ledger that says a batch asking for `fields` was
+    answered cleanly (probe_canopy_batch.py --fields refresh, on a clean answer)."""
+    marker = _probe_marker(ledger)
+    tmp = marker.with_name(marker.name + ".tmp")
+    try:
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps({"fields": fields, "recorded_on": datetime.date.today().isoformat()}))
+        os.replace(tmp, marker)
+    except OSError as exc:
+        raise CanopyBudgetError(f"cannot record the probe ({type(exc).__name__}): "
+                                f"{marker}") from None
+
+
+def batch_probe_ok(ledger: UsageLedger) -> bool:
+    """True when the marker names exactly the REFRESH_FIELDS in use now. Missing,
+    unreadable or for other fields (the names were changed since): False."""
+    try:
+        data = json.loads(_probe_marker(ledger).read_text(encoding="utf-8"))
+        return isinstance(data, dict) and data.get("fields") == REFRESH_FIELDS
+    except (OSError, ValueError):
+        return False
 
 
 # -------------------------------------------------------------------- client
@@ -623,7 +696,8 @@ def runner_name(title: str) -> str:
     not look like a brand."""
     name = short_name(title)
     first = name.split()[0] if name else ""
-    if not first or any(ch.isdigit() for ch in first) or not first[0].isalpha()             or first.lower().strip(",.:-") in _NOT_A_BRAND:
+    if (not first or any(ch.isdigit() for ch in first) or not first[0].isalpha()
+            or first.lower().strip(",.:-") in _NOT_A_BRAND):
         return ""
     return name
 
@@ -632,8 +706,10 @@ def search_screen(result: dict, query: str) -> str | None:
     """None when a search result may be looked up as a pick, else why not: the review
     screen on the result's own rating and review count, a price, and the topic's key
     terms in its title. A figure the result does not carry fails (closed)."""
-    if result["stars"] is None or result["stars"] < MIN_STARS:
-        return f"rating {result['stars']} is under {MIN_STARS}"             if result["stars"] is not None else "no rating in the search result"
+    if result["stars"] is None:
+        return "no rating in the search result"
+    if result["stars"] < MIN_STARS:
+        return f"rating {result['stars']} is under {MIN_STARS}"
     if result["ratings_total"] is None or result["ratings_total"] < MIN_RATINGS:
         return f"fewer than {MIN_RATINGS} ratings"
     if result["price"] is None:
