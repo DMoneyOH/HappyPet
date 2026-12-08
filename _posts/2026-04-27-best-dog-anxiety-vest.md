@@ -36,7 +36,7 @@ The **[ThunderShirt Calming Vest for Dogs](https://www.amazon.com/dp/B01FN4GW2M?
 - **Material**: Made from a breathable, water‑resistant polyester blend that holds up to indoor and outdoor use.  
 - **Usage**: Recommended for fireworks, thunderstorms, car rides, vet visits, separation anxiety, and general nervousness.  
 - **Care**: Machine‑washable on a gentle cycle; dries quickly.  
-- **Warranty**: Comes with a 100‑day money‑back guarantee.  
+- **Returns**: ThunderShirt backs purchases made directly from ThunderShirt with a money-back guarantee; returns from other stores follow that store's policy.  
 
 The vest’s design focuses on simplicity: slip it on and secure the straps. No batteries, no electronics, just a fitted garment.
 
@@ -88,7 +88,7 @@ Yes. Calming vest, anxiety vest and pressure wrap are names for the same kind of
 
 ### Will a calming vest work on my dog?
 
-There's no way to know ahead of time, because dogs respond differently to a fitted wrap. The ThunderShirt comes with a 100-day money-back guarantee, which gives you time to see how your dog takes to it.
+There's no way to know ahead of time, because dogs respond differently to a fitted wrap. ThunderShirt backs direct purchases with a money-back guarantee, so check the return window on your order before you buy.
 
 ### What size ThunderShirt does my dog need?
 
