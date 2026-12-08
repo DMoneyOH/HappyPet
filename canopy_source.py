@@ -53,6 +53,7 @@ from pathlib import Path
 from amazon_common import ASIN_RE, is_sponsored_name, pick_runners_up
 
 API_ROOT = "https://rest.canopyapi.co/api/amazon"
+GRAPHQL_URL = "https://graphql.canopyapi.co/"
 KEY_ENV = "CANOPY_API_KEY"
 QUOTA_ENV = "CANOPY_MONTHLY_QUOTA"
 USAGE_FILE_ENV = "CANOPY_USAGE_FILE"
@@ -157,15 +158,23 @@ class UsageLedger:
                                     f"({self.month()}): {self.path}")
         return count if month == self.month() else 0
 
-    def reserve(self) -> int:
-        """Record one call before it is sent; refuse when the quota is spent."""
+    def reserve(self, n: int = 1) -> int:
+        """Record `n` calls before the request is sent (a GraphQL batch is charged one
+        per product, see GRAPHQL_CHARGE_PER_PRODUCT); refuse when they would pass the
+        quota, writing nothing."""
+        if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+            raise ValueError(f"reserve needs a whole number of calls from 1, not {n!r}")
         used = self.used()
         if used >= self.quota:
             raise CanopyBudgetError(
                 f"monthly quota reached: {used} of {self.quota} Canopy calls used in "
                 f"{self.month()}; refusing to send another")
-        self._write({"month": self.month(), "count": used + 1})
-        return used + 1
+        if used + n > self.quota:
+            raise CanopyBudgetError(
+                f"not enough quota left: {used} of {self.quota} Canopy calls used in "
+                f"{self.month()}, this request needs {n}; refusing to send it")
+        self._write({"month": self.month(), "count": used + n})
+        return used + n
 
     def _write(self, data: dict) -> None:
         tmp = self.path.with_name(self.path.name + ".tmp")
@@ -404,6 +413,48 @@ def parse_search(body) -> list:
     return out
 
 
+def parse_figures(node, asin: str) -> dict:
+    """What a refresh reads from one amazonProduct object (REST or GraphQL): in_stock,
+    plus price, stars and ratings_total, each None when missing or mistyped. Lenient on
+    the figures, because a sold-out listing often has no price; strict on isInStock and
+    on the ASIN. Raises CanopyShapeError when either is wrong."""
+    if not isinstance(node, dict):
+        raise CanopyShapeError("amazonProduct is not an object")
+    if node.get("asin") not in (None, asin):
+        raise CanopyShapeError("the response is for a different ASIN")
+    in_stock = node.get("isInStock")
+    if not isinstance(in_stock, bool):
+        raise CanopyShapeError("isInStock is not a boolean")
+    return {"in_stock": in_stock, **_search_figures(node)}
+
+
+# Batched refresh over GraphQL (graphql.canopyapi.co), off unless asked for. Canopy's
+# docs do not say whether one request naming several products counts as one call or as
+# one per product, so a batch is charged one per product until a measured number
+# (probe_canopy_batch.py against the Canopy dashboard) says otherwise. Set this False
+# only on that evidence.
+GRAPHQL_CHARGE_PER_PRODUCT = True
+BATCH_MAX = 10              # products in one GraphQL request
+# Field names as in the REST product body. The docs show only title, mainImageUrl,
+# rating and price for GraphQL; the rest are unverified there until the probe runs with
+# --fields refresh.
+REFRESH_FIELDS = "asin isInStock rating ratingsTotal price { value }"
+
+
+def batch_query(count: int, fields: str = REFRESH_FIELDS) -> str:
+    """One GraphQL document asking for `count` products, aliased p0.. and passed as
+    variables $a0.. (never written into the query text)."""
+    args = ", ".join(f"$a{i}: String!" for i in range(count))
+    parts = [f"  p{i}: amazonProduct(input: {{asin: $a{i}}}) {{ {fields} }}"
+             for i in range(count)]
+    return "\n".join([f"query refresh({args}) {{", *parts, "}"])
+
+
+def batch_charge(count: int) -> int:
+    """Ledger calls charged for one GraphQL request naming `count` products."""
+    return count if GRAPHQL_CHARGE_PER_PRODUCT else 1
+
+
 # -------------------------------------------------------------------- client
 
 class CanopyClient:
@@ -433,6 +484,22 @@ class CanopyClient:
             f"{API_ROOT}/{path}?{urllib.parse.urlencode(params)}",
             headers={"API-KEY": self._key, "Accept": "application/json",
                      "User-Agent": USER_AGENT}, method="GET")
+        return self._send(req)
+
+    def graphql(self, query: str, variables: dict, charge: int):
+        """One POST to the GraphQL endpoint, parsed; None on a 404. The ledger is
+        charged `charge` calls before sending (see GRAPHQL_CHARGE_PER_PRODUCT)."""
+        self.ledger.reserve(charge)
+        self.calls += charge
+        req = urllib.request.Request(
+            GRAPHQL_URL, data=json.dumps({"query": query, "variables": variables}).encode(),
+            headers={"API-KEY": self._key, "Accept": "application/json",
+                     "Content-Type": "application/json", "User-Agent": USER_AGENT},
+            method="POST")
+        return self._send(req)
+
+    def _send(self, req):
+        """Send one request: the body as JSON, None on a 404, CanopyError otherwise."""
         try:
             with self._open(req, timeout=TIMEOUT) as resp:
                 raw = resp.read(MAX_BODY + 1)
@@ -480,6 +547,45 @@ class CanopyClient:
         except CanopyShapeError as exc:
             self.skipped.append(f"{asin}: {exc}")
             return None
+
+    def figures(self, asins: list, batch: bool = False) -> dict:
+        """{asin: parse_figures dict, or why it was held} for real ASINs. One REST
+        product call each, or with `batch` one GraphQL request per BATCH_MAX. A not-found
+        or malformed product is held; a fatal error propagates."""
+        asins = [a for a in dict.fromkeys(asins) if isinstance(a, str) and ASIN_RE.fullmatch(a)]
+        out = {}
+        if not batch:
+            for asin in asins:
+                body = self.get_json("product", {"asin": asin, "domain": "US"})
+                out[asin] = self._figures_from(body, asin, lambda b: _node(b, "amazonProduct"))
+            return out
+        for start in range(0, len(asins), BATCH_MAX):
+            chunk = asins[start:start + BATCH_MAX]
+            body = self.graphql(batch_query(len(chunk)),
+                                {f"a{i}": a for i, a in enumerate(chunk)},
+                                batch_charge(len(chunk)))
+            data = body.get("data") if isinstance(body, dict) else None
+            if not isinstance(data, dict):
+                errors = body.get("errors") if isinstance(body, dict) else None
+                raise CanopyError(f"Canopy GraphQL answered with no data "
+                                  f"({len(errors) if isinstance(errors, list) else 0} error(s))")
+            for i, asin in enumerate(chunk):
+                out[asin] = self._figures_from(data, asin, lambda d, k=f"p{i}": d[k])
+        return out
+
+    def _figures_from(self, body, asin: str, node_of):
+        if body is None:
+            return "not found"
+        try:
+            node = node_of(body)
+        except (KeyError, CanopyShapeError):
+            return "no product in the response"
+        if node is None:
+            return "not found"
+        try:
+            return parse_figures(node, asin)
+        except CanopyShapeError as exc:
+            return str(exc)
 
 
 # ----------------------------------------------------------------- selection

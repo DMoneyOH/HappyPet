@@ -117,3 +117,46 @@ one topic only.
 
 `capture_canopy_fixtures.py` records one real search body and one real product body (2
 calls) into `_test_fixtures/canopy/`, which is gitignored: third-party data stays local.
+
+## Refreshing queued products (`canopy_refresh.py`)
+
+`products.json` is the queue of articles not yet published. Its figures date from the day
+each product was resolved (`pulled_on`), and every published post labels its price and
+rating "(as of <pulled_on>)". `canopy_refresh.py` updates the Amazon figures of queued
+entries before they publish. Published posts carry their figures in their own text and
+are not touched.
+
+```bash
+python canopy_refresh.py                    # plan only: no call, no key needed
+python canopy_refresh.py --budget 5 --apply # spend up to 5 calls (key injected)
+```
+
+- Plan: entries with a real ASIN whose `pulled_on` is at least `--min-age-days` old
+  (default 7), stalest first, ties in queue order, as many as fit in
+  min(`--budget` (default 10), calls left this month in the ledger). Every entry left out
+  is listed with the reason: over budget, pulled recently, or no ASIN yet.
+- Per entry it writes `price`, `stars`, `ratings_total`, `in_stock` and `pulled_on`, and
+  nothing else. Price, stars, review count and `pulled_on` change together from one
+  response or not at all. A response without a price or rating keeps the old figures and
+  their old date. A sold-out product gets `in_stock: false` and is reported as needing a
+  new pick.
+- A fatal Canopy error stops it with exit 2 and writes nothing, as `resolve` does.
+- It changes existing entries, which the auto-merge gate's refill rule refuses, so a
+  refresh PR is merged by hand.
+
+### Batched GraphQL (`--graphql-batch`, off by default)
+
+With `--graphql-batch` the refresh asks for up to 10 products in one GraphQL request to
+`https://graphql.canopyapi.co/`, as aliased `amazonProduct` fields with the ASINs passed
+as variables. Canopy's docs do not say whether such a request counts as one call or one
+per product, so the ledger charges it one per product
+(`canopy_source.GRAPHQL_CHARGE_PER_PRODUCT = True`) and batching saves no quota yet.
+
+`probe_canopy_batch.py` measures it: exactly one batched request for 3 ASINs (by default
+the first three in `products.json`). Read the Canopy dashboard's usage, run the probe once,
+read it again. +1 means a batch is one request: set `GRAPHQL_CHARGE_PER_PRODUCT = False`
+in a reviewed change. +3 means one per product: leave it. The probe asks for the fields
+Canopy's GraphQL examples show by default; `--fields refresh` asks for the refresh's own
+fields (`asin isInStock rating ratingsTotal price { value }`), which are the REST body's
+names and unconfirmed on GraphQL until that run answers cleanly. The raw body is saved to
+`_test_fixtures/canopy/` (gitignored).

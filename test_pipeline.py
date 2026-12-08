@@ -18523,6 +18523,11 @@ class TestCanopyRealOpener(unittest.TestCase):
                 Handler.seen.append((self.path, self.headers.get("API-KEY")))
                 handler_body(self)
 
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                Handler.seen.append((self.path, self.headers.get("API-KEY"), body))
+                handler_body(self)
+
             def log_message(self, *a):
                 pass
 
@@ -18571,6 +18576,28 @@ class TestCanopyRealOpener(unittest.TestCase):
             self.client_for(origin).product("B0ABCD1234")
         self.assertIn("HTTP 302", str(ctx.exception))
         self.assertEqual(len(origin_handler.seen), 1)
+        self.assertEqual(target_handler.seen, [], "the redirect was followed")
+
+    def test_a_graphql_batch_goes_through_the_same_no_redirect_opener(self):
+        # A 307 keeps the method and the body: followed, it would re-send the key and the
+        # query to wherever it points.
+        import canopy_source as cs
+        target, target_handler = self.stub(lambda h: (h.send_response(200), h.end_headers()))
+
+        def redirect(h):
+            h.send_response(307)
+            h.send_header("Location", f"http://127.0.0.1:{target.server_address[1]}/steal")
+            h.send_header("Content-Length", "0")
+            h.end_headers()
+        origin, origin_handler = self.stub(redirect)
+        client = self.client_for(origin)
+        with patch.object(cs, "GRAPHQL_URL", f"http://127.0.0.1:{origin.server_address[1]}/"):
+            with self.assertRaises(cs.CanopyError) as ctx:
+                client.figures(["B0AAAAAAA1", "B0AAAAAAA2"], batch=True)
+        self.assertIn("HTTP 307", str(ctx.exception))
+        (path, key, body), = origin_handler.seen
+        self.assertEqual((path, key), ("/", self.KEY))
+        self.assertEqual(json.loads(body)["variables"], {"a0": "B0AAAAAAA1", "a1": "B0AAAAAAA2"})
         self.assertEqual(target_handler.seen, [], "the redirect was followed")
 
     def test_a_server_that_drops_the_body_short_is_fatal(self):
@@ -19111,6 +19138,414 @@ class TestCaptureCanopyFixtures(unittest.TestCase):
             with self.subTest(argv=argv):
                 with self.assertRaises(SystemExit):
                     self.run_capture(argv=argv)
+
+
+# ---------------------------------------------------------------------------
+# Refresh of queued products' Amazon figures (canopy_refresh.py), the batched
+# GraphQL path behind --graphql-batch, and the one-shot batch probe.
+# ---------------------------------------------------------------------------
+
+def canopy_client_with(test, *script, quota=100, used=0):
+    """A CanopyClient over a scripted opener and a throwaway ledger (`used` calls
+    already recorded this month). Returns (client, http, ledger_path)."""
+    import datetime
+    import canopy_source as cs
+    tmp = tempfile.TemporaryDirectory()
+    test.addCleanup(tmp.cleanup)
+    path = Path(tmp.name) / "canopy-usage.json"
+    if used:
+        path.write_text(json.dumps({"month": "2026-12", "count": used}), encoding="utf-8")
+    ledger = cs.UsageLedger(path, quota, today=lambda: datetime.date(2026, 12, 7))
+    http = FakeCanopyHTTP(*script)
+    return cs.CanopyClient(api_key="TESTKEY-refresh-not-real-555", ledger=ledger,
+                           opener=http), http, path
+
+
+def graphql_body(*nodes, errors=None):
+    """A GraphQL answer: node i under alias p<i> (None for a null alias, the string
+    "absent" to leave the alias out)."""
+    data = {f"p{i}": n for i, n in enumerate(nodes) if n != "absent"}
+    body = {"data": data}
+    if errors is not None:
+        body["errors"] = errors
+    return body
+
+
+def figure_node(**over):
+    return canopy_product_body(**over)["amazonProduct"]
+
+
+class TestCanopyLedgerReserveMany(unittest.TestCase):
+    def test_a_batch_is_charged_up_front_and_refused_whole_when_it_would_pass_the_quota(self):
+        client, _, path = canopy_client_with(self, quota=10, used=8)
+        import canopy_source as cs
+        self.assertEqual(client.ledger.reserve(2), 10)
+        self.assertEqual(json.loads(path.read_text())["count"], 10)
+        client, _, path = canopy_client_with(self, quota=10, used=8)
+        with self.assertRaises(cs.CanopyBudgetError) as ctx:
+            client.ledger.reserve(3)
+        self.assertIn("not enough quota left: 8 of 10", str(ctx.exception))
+        self.assertEqual(json.loads(path.read_text())["count"], 8)     # nothing written
+        for bad in (0, -1, True, 1.5, "2"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    client.ledger.reserve(bad)
+        self.assertEqual(json.loads(path.read_text())["count"], 8)
+
+
+class TestCanopyFigures(unittest.TestCase):
+    ASIN = "B0ABCD1234"
+
+    def test_figures_are_lenient_on_price_and_rating_strict_on_stock_and_asin(self):
+        import canopy_source as cs
+        self.assertEqual(cs.parse_figures(figure_node(), self.ASIN),
+                         {"in_stock": True, "price": "24.99", "stars": 4.6, "ratings_total": 1234})
+        sold_out = cs.parse_figures(figure_node(isInStock=False, price=None, rating=None,
+                                                ratingsTotal=None), self.ASIN)
+        self.assertEqual(sold_out, {"in_stock": False, "price": None, "stars": None,
+                                    "ratings_total": None})
+        for over in ({"price": {"value": "9.99"}}, {"rating": 6}, {"ratingsTotal": "12"}):
+            with self.subTest(over=over):
+                fig = cs.parse_figures(figure_node(**over), self.ASIN)
+                self.assertIn(None, fig.values())
+        for over in ({"isInStock": None}, {"isInStock": "true"}, {"asin": "B0ZZZZZZZ9"}):
+            with self.subTest(over=over):
+                with self.assertRaises(cs.CanopyShapeError):
+                    cs.parse_figures(figure_node(**over), self.ASIN)
+        with self.assertRaises(cs.CanopyShapeError):
+            cs.parse_figures([], self.ASIN)
+
+    def test_rest_figures_cost_one_product_call_each_and_hold_what_is_missing(self):
+        client, http, path = canopy_client_with(
+            self, canopy_product_body(), 404, {"amazonProduct": None}, {"weird": 1},
+            canopy_product_body(isInStock="yes"))
+        asins = ["B0AAAAAAA1", "B0AAAAAAA2", "B0AAAAAAA3", "B0AAAAAAA4", "B0AAAAAAA5"]
+        out = client.figures(asins + ["NEEDS_ASIN", "B0AAAAAAA1"])
+        self.assertEqual(out, {
+            "B0AAAAAAA1": {"in_stock": True, "price": "24.99", "stars": 4.6, "ratings_total": 1234},
+            "B0AAAAAAA2": "not found", "B0AAAAAAA3": "not found",
+            "B0AAAAAAA4": "no product in the response",
+            "B0AAAAAAA5": "isInStock is not a boolean"})
+        self.assertEqual([r.get_method() for r in http.requests], ["GET"] * 5)
+        self.assertEqual(json.loads(path.read_text())["count"], 5)
+
+    def test_a_batch_is_one_post_with_the_asins_as_variables(self):
+        import canopy_source as cs
+        client, http, path = canopy_client_with(
+            self, graphql_body(figure_node(), None, "absent",
+                               errors=[{"message": "not found", "path": ["p1"]}]))
+        asins = ["B0AAAAAAA1", "B0AAAAAAA2", "B0AAAAAAA3"]
+        out = client.figures(asins, batch=True)
+        self.assertEqual(out["B0AAAAAAA1"]["price"], "24.99")
+        self.assertEqual(out["B0AAAAAAA2"], "not found")
+        self.assertEqual(out["B0AAAAAAA3"], "no product in the response")
+        (req,) = http.requests
+        self.assertEqual((req.get_method(), req.full_url), ("POST", "https://graphql.canopyapi.co/"))
+        self.assertEqual(req.get_header("Api-key"), "TESTKEY-refresh-not-real-555")
+        self.assertEqual(req.get_header("Content-type"), "application/json")
+        sent = json.loads(req.data)
+        self.assertEqual(sent["variables"], {"a0": asins[0], "a1": asins[1], "a2": asins[2]})
+        for asin in asins:
+            self.assertNotIn(asin, sent["query"])
+        self.assertEqual(sent["query"], cs.batch_query(3))
+        self.assertIn("p2: amazonProduct(input: {asin: $a2}) { " + cs.REFRESH_FIELDS + " }",
+                      sent["query"])
+        # charged one per product until a measured number says otherwise
+        self.assertTrue(cs.GRAPHQL_CHARGE_PER_PRODUCT)
+        self.assertEqual(json.loads(path.read_text())["count"], 3)
+        self.assertEqual(client.calls, 3)
+
+    def test_batches_are_capped_and_charged_per_request_only_when_told(self):
+        import canopy_source as cs
+        asins = [f"B0AAAAAA{i:02d}" for i in range(cs.BATCH_MAX + 1)]
+        client, http, path = canopy_client_with(
+            self, graphql_body(*[figure_node()] * cs.BATCH_MAX), graphql_body(figure_node()))
+        with patch.object(cs, "GRAPHQL_CHARGE_PER_PRODUCT", False):
+            out = client.figures(asins, batch=True)
+        self.assertEqual(len(out), cs.BATCH_MAX + 1)
+        self.assertEqual(len(http.requests), 2)
+        self.assertEqual(len(json.loads(http.requests[1].data)["variables"]), 1)
+        self.assertEqual(json.loads(path.read_text())["count"], 2)
+
+    def test_a_batch_answer_without_data_is_fatal(self):
+        import canopy_source as cs
+        for body in ({"errors": [{"message": "Cannot query field"}]}, {"data": None}, [], 404):
+            with self.subTest(body=body):
+                client, _, _ = canopy_client_with(self, body)
+                with self.assertRaises(cs.CanopyError):
+                    client.figures(["B0AAAAAAA1"], batch=True)
+
+    def test_a_batch_that_would_pass_the_quota_is_never_sent(self):
+        import canopy_source as cs
+        client, http, _ = canopy_client_with(self, graphql_body(), quota=10, used=8)
+        with self.assertRaises(cs.CanopyBudgetError):
+            client.figures(["B0AAAAAAA1", "B0AAAAAAA2", "B0AAAAAAA3"], batch=True)
+        self.assertEqual(http.requests, [])
+
+
+class TestCanopyRefresh(unittest.TestCase):
+    """canopy_refresh.py over a scratch products.json: plan within the budget and the
+    ledger, stalest first, figures and pulled_on together, nothing else touched."""
+
+    TODAY = "2026-12-07"
+
+    def entry(self, topic, asin, pulled_on="2026-10-11", **over):
+        e = {"topic": topic, "title": f"T {topic}", "keyword": topic, "name": f"N {topic}",
+             "asin": asin, "affiliate_url": f"https://www.amazon.com/dp/{asin}?tag=happypetdc-20",
+             "image": CANOPY_GOOD_IMAGE, "species": "dog", "category": "toys",
+             "format": "roundup", "topical_sheet": "HAPPYPET_SHEET_ID_TOYS", "stars": 4.4,
+             "price": "9.99", "pulled_on": pulled_on, "runners_up": "A; B", "chewy_url": None,
+             "chewy_price": None, "chewy_stock": None, "chewy_rating": None,
+             "amazon_search_query": topic, "customer_summary": "S",
+             "customer_summary_read_on": "2026-10-29"}
+        e.update(over)
+        return e
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        self.products = self.dir / "products.json"
+        self.repo_products = (REPO / "products.json").read_bytes()
+        self.addCleanup(lambda: self.assertEqual((REPO / "products.json").read_bytes(),
+                                                 self.repo_products))
+
+    def write(self, entries):
+        from json_io import write_products
+        write_products(self.products, entries)
+
+    def run_refresh(self, *argv, script=(), quota=100, used=0):
+        import io
+        import canopy_refresh
+        client, http, ledger_path = canopy_client_with(self, *script, quota=quota, used=used)
+        buf = io.StringIO()
+        with patch.object(canopy_refresh.canopy_source, "UsageLedger", lambda: client.ledger), \
+             patch.object(canopy_refresh.canopy_source, "CanopyClient",
+                          lambda ledger: client), \
+             patch.object(canopy_refresh.rp, "eastern_date", lambda: self.TODAY), \
+             contextlib.redirect_stdout(buf):
+            rc = canopy_refresh.main([f"--products={self.products}", *argv])
+        return rc, buf.getvalue(), http, ledger_path
+
+    def test_plan_only_by_default_makes_no_call_and_writes_nothing(self):
+        self.write([self.entry("best-a", "B0AAAAAAA1"), self.entry("best-b", "B0AAAAAAA2")])
+        before = self.products.read_bytes()
+        rc, out, http, ledger = self.run_refresh()
+        self.assertEqual(rc, 0, out)
+        self.assertIn("refresh plan: 2 of 2 entries, stalest first, 2 call(s)", out)
+        self.assertIn("plan only: no call made", out)
+        self.assertEqual(http.requests, [])
+        self.assertFalse(ledger.exists())
+        self.assertEqual(self.products.read_bytes(), before)
+
+    def test_the_plan_takes_the_stalest_first_ties_in_queue_order_within_budget_and_ledger(self):
+        self.write([self.entry("best-q1", "B0AAAAAAA1", "2026-10-11"),
+                    self.entry("best-new", "B0AAAAAAA2", "2026-12-05"),       # too fresh
+                    self.entry("best-old", "B0AAAAAAA3", "2026-09-01"),
+                    self.entry("best-q2", "B0AAAAAAA4", "2026-10-11"),
+                    self.entry("best-nodate", "B0AAAAAAA5", pulled_on=None),  # stalest of all
+                    self.entry("best-q3", "B0AAAAAAA6", "2026-10-11"),
+                    self.entry("best-seed", "NEEDS_ASIN")])
+        rc, out, _, _ = self.run_refresh("--budget", "4")
+        takes = re.findall(r"take (best-[a-z0-9-]+)", out)
+        self.assertEqual(takes, ["best-nodate", "best-old", "best-q1", "best-q2"])
+        self.assertIn("skip best-q3: over budget", out)
+        self.assertIn("skip best-new: pulled within 7 day(s)", out)
+        self.assertIn("skip best-seed: no ASIN yet", out)
+        # the ledger's room wins over a bigger budget
+        rc, out, _, _ = self.run_refresh("--budget", "10", quota=100, used=98)
+        self.assertEqual(re.findall(r"take (best-[a-z0-9-]+)", out), ["best-nodate", "best-old"])
+        self.assertIn("2 call(s) (budget 10, 2 left this month)", out)
+        rc, out, _, _ = self.run_refresh("--budget", "10", "--min-age-days", "0")
+        self.assertEqual(len(re.findall(r"take ", out)), 6)
+
+    def test_apply_updates_figures_and_date_together_and_leaves_the_rest_byte_for_byte(self):
+        entries = [self.entry("best-a", "B0AAAAAAA1"), self.entry("best-b", "B0AAAAAAA2"),
+                   self.entry("best-c", "B0AAAAAAA3", "2026-12-06")]
+        self.write(entries)
+        rc, out, http, ledger = self.run_refresh("--apply", script=(
+            canopy_product_body(price={"value": 11.5}, rating=4.7, ratingsTotal=2000),
+            canopy_product_body(isInStock=False, price=None, rating=4.1, ratingsTotal=50)))
+        self.assertEqual(rc, 0, out)
+        after = json.loads(self.products.read_text(encoding="utf-8"))
+        a, b, c = after
+        self.assertEqual((a["price"], a["stars"], a["ratings_total"], a["in_stock"], a["pulled_on"]),
+                         ("11.50", 4.7, 2000, True, self.TODAY))
+        # sold out with no price: availability recorded, old figures keep their old date
+        self.assertEqual((b["price"], b["stars"], b["in_stock"], b["pulled_on"]),
+                         ("9.99", 4.4, False, "2026-10-11"))
+        self.assertNotIn("ratings_total", b)
+        self.assertEqual(c, entries[2])
+        for key in ("name", "image", "asin", "affiliate_url", "runners_up", "customer_summary",
+                    "customer_summary_read_on", "chewy_url"):
+            self.assertEqual(a[key], entries[0][key])
+        self.assertEqual(list(a)[:len(entries[0])], list(entries[0]))      # key order kept
+        self.assertIn("refreshed best-a: price 9.99 -> 11.50, stars 4.4 -> 4.7", out)
+        self.assertIn("OUT OF STOCK, needs a new pick best-b", out)
+        self.assertIn("refreshed 1, out of stock 1, held 0", out)
+        self.assertEqual(json.loads(ledger.read_text())["count"], 2)
+        # the written file is products.json's one shape, so the untouched entry's lines diff clean
+        from json_io import write_products
+        again = self.dir / "again.json"
+        write_products(again, after)
+        self.assertEqual(again.read_bytes(), self.products.read_bytes())
+
+    def test_a_response_without_a_price_holds_the_old_figures(self):
+        self.write([self.entry("best-a", "B0AAAAAAA1")])
+        rc, out, _, _ = self.run_refresh("--apply", script=(canopy_product_body(price=None),))
+        e = json.loads(self.products.read_text(encoding="utf-8"))[0]
+        self.assertEqual((e["price"], e["pulled_on"], e["in_stock"]), ("9.99", "2026-10-11", True))
+        self.assertIn("held best-a: no price or rating in the response", out)
+
+    def test_not_found_and_malformed_are_held_and_change_nothing(self):
+        self.write([self.entry("best-a", "B0AAAAAAA1"), self.entry("best-b", "B0AAAAAAA2")])
+        before = self.products.read_bytes()
+        rc, out, _, _ = self.run_refresh("--apply", script=(404, {"weird": 1}))
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.products.read_bytes(), before)
+        self.assertIn("held best-a: not found", out)
+        self.assertIn("held best-b: no product in the response", out)
+
+    def test_a_fatal_error_mid_refresh_writes_nothing_and_exits_2(self):
+        self.write([self.entry("best-a", "B0AAAAAAA1"), self.entry("best-b", "B0AAAAAAA2")])
+        before = self.products.read_bytes()
+        rc, out, _, _ = self.run_refresh("--apply", script=(canopy_product_body(), 429))
+        self.assertEqual(rc, 2)
+        self.assertIn("CANOPY ABORT (CanopyQuotaError)", out)
+        self.assertIn("nothing was written", out)
+        self.assertEqual(self.products.read_bytes(), before)
+
+    def test_the_batched_refresh_is_off_by_default_and_one_request_when_on(self):
+        self.write([self.entry(f"best-{i}", f"B0AAAAAAA{i}") for i in range(1, 4)])
+        rc, out, http, ledger = self.run_refresh(
+            "--apply", "--graphql-batch",
+            script=(graphql_body(figure_node(), figure_node(), figure_node()),))
+        self.assertEqual(rc, 0, out)
+        self.assertEqual([r.get_method() for r in http.requests], ["POST"])
+        self.assertEqual(json.loads(ledger.read_text())["count"], 3)        # charged as 3
+        self.assertIn("refreshed 3,", out)
+        self.write([self.entry(f"best-{i}", f"B0AAAAAAA{i}") for i in range(1, 3)])
+        rc, out, http, _ = self.run_refresh(
+            "--apply", script=(canopy_product_body(), canopy_product_body()))
+        self.assertEqual([r.get_method() for r in http.requests], ["GET", "GET"])
+
+    def test_plan_cost_counts_a_batch_per_product_until_told_otherwise(self):
+        import canopy_refresh
+        import canopy_source as cs
+        self.assertEqual(canopy_refresh.plan_cost(13, batch=False), 13)
+        self.assertEqual(canopy_refresh.plan_cost(13, batch=True), 13)
+        with patch.object(cs, "GRAPHQL_CHARGE_PER_PRODUCT", False):
+            self.assertEqual(canopy_refresh.plan_cost(13, batch=True), 2)
+            self.assertEqual(canopy_refresh.plan_cost(10, batch=True), 1)
+            self.assertEqual(canopy_refresh.plan_cost(0, batch=True), 0)
+            self.write([self.entry(f"best-{i}", f"B0AAAAAA{i:02d}") for i in range(13)])
+            rc, out, _, _ = self.run_refresh("--budget", "1", "--graphql-batch")
+            self.assertIn("refresh plan: 10 of 13 entries, stalest first, 1 call(s)", out)
+
+    def test_an_unreadable_ledger_aborts_even_the_plan(self):
+        self.write([self.entry("best-a", "B0AAAAAAA1")])
+        import canopy_refresh
+        import datetime
+        import canopy_source as cs
+        bad = self.dir / "bad-ledger.json"
+        bad.write_text("{not json", encoding="utf-8")
+        ledger = cs.UsageLedger(bad, 100, today=lambda: datetime.date(2026, 12, 7))
+        import io
+        buf = io.StringIO()
+        with patch.object(canopy_refresh.canopy_source, "UsageLedger", lambda: ledger), \
+             contextlib.redirect_stdout(buf):
+            rc = canopy_refresh.main([f"--products={self.products}"])
+        self.assertEqual(rc, 2)
+        self.assertIn("CANOPY ABORT (CanopyBudgetError)", buf.getvalue())
+
+
+class TestProbeCanopyBatch(unittest.TestCase):
+    """probe_canopy_batch.py: exactly one GraphQL request for three ASINs."""
+
+    KEY = "TESTKEY-probe-not-real-777"
+
+    def run_probe(self, *script, argv=("B0AAAAAAA1", "B0AAAAAAA2", "B0AAAAAAA3")):
+        import datetime
+        import io
+        import canopy_source as cs
+        import probe_canopy_batch as probe
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        out = Path(tmp.name) / "fixtures"
+        http = FakeCanopyHTTP(*script)
+        ledger = cs.UsageLedger(Path(tmp.name) / "u.json", 100,
+                                today=lambda: datetime.date(2026, 12, 7))
+        client = cs.CanopyClient(api_key=self.KEY, ledger=ledger, opener=http)
+        buf = io.StringIO()
+        with patch.object(probe.canopy_source, "CanopyClient", lambda: client), \
+             contextlib.redirect_stdout(buf):
+            rc = probe.main([*argv, "--out", str(out)])
+        return rc, buf.getvalue(), out, http
+
+    def test_one_request_three_aliases_documented_fields_by_default(self):
+        import probe_canopy_batch as probe
+        node = {"title": "T", "mainImageUrl": CANOPY_GOOD_IMAGE, "rating": 4.5,
+                "price": {"display": "$9.99"}}
+        rc, text, out, http = self.run_probe(graphql_body(node, node, None, errors=[
+            {"message": "Product not found " + "x" * 300, "path": ["p2"]}]))
+        self.assertEqual(rc, 0, text)
+        (req,) = http.requests
+        sent = json.loads(req.data)
+        self.assertEqual(req.full_url, "https://graphql.canopyapi.co/")
+        self.assertIn("{ title mainImageUrl rating price { display } }", sent["query"])
+        self.assertEqual(sent["query"].count("amazonProduct("), 3)
+        self.assertEqual(sent["variables"], {"a0": "B0AAAAAAA1", "a1": "B0AAAAAAA2",
+                                             "a2": "B0AAAAAAA3"})
+        self.assertIn("ledger: 0 -> 3 (charged 3, one per product)", text)
+        self.assertIn("products returned: 2 of 3", text)
+        self.assertIn("GraphQL errors: 1", text)
+        self.assertIn("error (Canopy's text): Product not found", text)
+        self.assertNotIn("x" * 201, text)
+        saved = out / "graphql_batch_documented.json"
+        self.assertEqual(json.loads(saved.read_text(encoding="utf-8"))["data"]["p0"], node)
+        self.assertNotIn(self.KEY, text + saved.read_text(encoding="utf-8"))
+        self.assertEqual(probe.DOCUMENTED_FIELDS, "title mainImageUrl rating price { display }")
+
+    def test_the_refresh_fields_on_request(self):
+        import canopy_source as cs
+        rc, text, out, http = self.run_probe(
+            graphql_body(figure_node(), figure_node(), figure_node()),
+            argv=("B0AAAAAAA1", "B0AAAAAAA2", "B0AAAAAAA3", "--fields", "refresh"))
+        self.assertEqual(rc, 0, text)
+        self.assertIn(cs.REFRESH_FIELDS, json.loads(http.requests[0].data)["query"])
+        self.assertTrue((out / "graphql_batch_refresh.json").exists())
+
+    def test_anything_but_three_different_asins_sends_nothing(self):
+        for argv in (("B0AAAAAAA1", "B0AAAAAAA2"), ("B0AAAAAAA1",) * 3,
+                     ("B0AAAAAAA1", "B0AAAAAAA2", "nope"),
+                     ("B0AAAAAAA1", "B0AAAAAAA2", "B0AAAAAAA3", "B0AAAAAAA4")):
+            with self.subTest(argv=argv):
+                rc, text, out, http = self.run_probe(argv=argv)
+                self.assertEqual(rc, 1)
+                self.assertEqual(http.requests, [])
+
+    def test_a_failed_request_aborts_and_saves_nothing(self):
+        rc, text, out, http = self.run_probe(401)
+        self.assertEqual(rc, 2)
+        self.assertIn("CANOPY ABORT (CanopyAuthError)", text)
+        self.assertFalse(out.exists() and any(out.iterdir()))
+
+    def test_a_body_echoing_the_key_is_not_saved(self):
+        rc, text, out, _ = self.run_probe(graphql_body({"title": self.KEY}, None, None))
+        self.assertEqual(rc, 2)
+        self.assertNotIn(self.KEY, text)
+        self.assertFalse(out.exists() and any(out.iterdir()))
+
+    def test_default_asins_are_the_first_three_real_ones_in_products_json(self):
+        import probe_canopy_batch as probe
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        p = Path(tmp.name) / "products.json"
+        p.write_text(json.dumps([{"asin": "NEEDS_ASIN"}, {"asin": "B0AAAAAAA1"},
+                                 {"asin": "B0AAAAAAA1"}, {"asin": "B0AAAAAAA2"},
+                                 {"asin": "B0AAAAAAA3"}, {"asin": "B0AAAAAAA4"}]))
+        self.assertEqual(probe.default_asins(p), ["B0AAAAAAA1", "B0AAAAAAA2", "B0AAAAAAA3"])
+        self.assertEqual(probe.default_asins(Path(tmp.name) / "missing.json"), [])
 
 
 if __name__ == "__main__":
