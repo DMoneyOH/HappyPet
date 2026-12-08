@@ -11,10 +11,17 @@ decision about what may enter products.json lives here, offline:
                                        untaken seed topics (at most N, in order)
   seed    --plan plan.json             validate each planned topic, append the
                                        valid ones as NEEDS_* placeholders
-  resolve --plan plan.json --base b.json
+  resolve --plan plan.json --base b.json [--amazon-source canopy|browser]
                                        fill each placeholder this run seeded (not
-                                       in b.json) from the plan's product, Chewy
-                                       enrichment OFF; drop the ones left unfilled.
+                                       in b.json), Chewy enrichment OFF; drop the
+                                       ones left unfilled. canopy (the default)
+                                       looks the product up through the Canopy API
+                                       (canopy_source.py), by the plan product's
+                                       ASIN when it has one, else by searching the
+                                       topic's amazon_search_query; this is the one
+                                       command that opens the network, and needs
+                                       CANOPY_API_KEY. browser takes the product the
+                                       session read off the Amazon page, as before.
                                        A /images/W/<token>/images/I/ image is
                                        stored in its plain /images/I/ form
   check   --base base.json [--max N]   every seed and resolve rule again, on every
@@ -34,7 +41,8 @@ chewy.sjv.io chewy_url. It does NOT re-check slug collisions, category, species,
 topical_sheet, the text fields, price, stars or upc, and it allows a chewy.sjv.io
 link. Those rules live only here, so `check` must pass before any push.
 
-No network, no git: the wrapper (run-refill.ps1) owns branches, pushes and the PR.
+No git, and no network except `resolve --amazon-source canopy`: the wrapper
+(run-refill.ps1) owns branches, pushes and the PR.
 Every command takes --products to work on a scratch copy instead of the repo file.
 Exit: 0 ok; nonzero when nothing usable came out, the check found problems, or a
 file could not be read.
@@ -47,7 +55,9 @@ from pathlib import Path
 
 from json_io import CorruptJSONError, read_json, write_products
 import automerge_gate
+import canopy_source
 import categories
+from amazon_common import ASIN_RE
 import generate_posts as gp
 import refill_products as rp
 
@@ -307,6 +317,24 @@ def cmd_seed(args) -> int:
     return 0
 
 
+def canopy_product(client, entry: dict, plan_product, exclude: set):
+    """The product for one seeded placeholder, from Canopy. Looked up by ASIN when the
+    plan product names one, or the entry already carries a real one (the plan's other
+    fields are ignored, except upc and runners_up, which Canopy may not give);
+    otherwise the topic's amazon_search_query is searched. None when nothing usable.
+    Fatal Canopy errors propagate."""
+    plan = plan_product if isinstance(plan_product, dict) else {}
+    asin = next((a for a in (plan.get("asin"), entry.get("asin"))
+                 if isinstance(a, str) and ASIN_RE.fullmatch(a)), None)
+    card = canopy_source.lookup(client, entry.get("amazon_search_query"), asin, exclude)
+    if card is None:
+        return None
+    extras = {k: plan[k] for k in ("runners_up", "upc") if asin and plan.get(k)}
+    return {**{k: card[k] for k in ("name", "asin", "image", "price", "stars")},
+            **{k: card[k] for k in ("runners_up", "upc") if card.get(k)},
+            **extras, **({"upc": card["upc"]} if card.get("upc") else {})}
+
+
 def cmd_resolve(args) -> int:
     plan = load_plan(Path(args.plan))
     path = Path(args.products)
@@ -316,25 +344,41 @@ def cmd_resolve(args) -> int:
     # filled or dropped here, so a plan naming a queued topic cannot touch it.
     base_topics = {e.get("topic") for e in load_products(args.base, "base")
                    if isinstance(e, dict)}
+    client = None
+    if args.amazon_source == "canopy":
+        try:
+            client = canopy_source.CanopyClient()
+        except canopy_source.CanopyError as exc:
+            return _canopy_abort(exc, None)
+    # ASINs a Canopy search must not pick again: every queued one, then each one
+    # filled in this run.
+    in_use = {e.get("asin") for e in products if isinstance(e, dict)}
     filled, dropped = [], []
-    for entry in products:
-        topic = entry.get("topic")
-        if topic in base_topics or topic not in planned \
-                or not automerge_gate.is_placeholder(entry):
-            continue
-        product = planned[topic]
-        if isinstance(product, dict) and "image" in product:
-            product = {**product, "image": plain_amazon_image(product["image"])}
-        bad = product_problems(product) if product is not None else ["no product in the plan"]
-        if bad:
-            dropped.append({"topic": topic, "reasons": bad})
-            continue
-        resolved = {k: product[k] for k in ("name", "asin", "image", "price", "stars")}
-        for k in ("runners_up", "upc"):
-            if product.get(k):
-                resolved[k] = product[k]
-        rp.apply_resolution(entry, resolved, enrich_chewy=False)
-        filled.append(topic)
+    try:
+        for entry in products:
+            topic = entry.get("topic")
+            if topic in base_topics or topic not in planned \
+                    or not automerge_gate.is_placeholder(entry):
+                continue
+            product = planned[topic]
+            if client:
+                product = canopy_product(client, entry, product, in_use)
+            if isinstance(product, dict) and "image" in product:
+                product = {**product, "image": plain_amazon_image(product["image"])}
+            bad = product_problems(product) if product is not None else [
+                "no product found" if client else "no product in the plan"]
+            if bad:
+                dropped.append({"topic": topic, "reasons": bad})
+                continue
+            resolved = {k: product[k] for k in ("name", "asin", "image", "price", "stars")}
+            for k in ("runners_up", "upc"):
+                if product.get(k):
+                    resolved[k] = product[k]
+            rp.apply_resolution(entry, resolved, enrich_chewy=False)
+            in_use.add(resolved["asin"])
+            filled.append(topic)
+    except canopy_source.CanopyError as exc:
+        return _canopy_abort(exc, client)
     gone = {d["topic"] for d in dropped}
     products = [e for e in products if e.get("topic") not in gone]
     write_products(path, products)
@@ -343,8 +387,20 @@ def cmd_resolve(args) -> int:
                                                 indent=2) + "\n", encoding="utf-8")
     for d in dropped:
         print(f"DROPPED {d['topic']!r}: {'; '.join(d['reasons'])}")
+    if client:
+        for why in client.skipped:
+            print(f"canopy held {why}")
+        print(f"canopy calls this run: {client.calls}")
     print(f"filled {len(filled)}, dropped {len(dropped)}")
     return 0 if filled else 1
+
+
+def _canopy_abort(exc, client) -> int:
+    """Fail closed: one clear line, products.json untouched, exit 2 so the wrapper's
+    alert path fires."""
+    used = f" after {client.calls} call(s)" if client else ""
+    print(f"CANOPY ABORT ({type(exc).__name__}): {exc}{used} -- nothing was written")
+    return 2
 
 
 def cmd_check(args) -> int:
@@ -392,6 +448,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_resolve.add_argument("--plan", required=True)
     p_resolve.add_argument("--base", required=True)
     p_resolve.add_argument("--result", help="write {filled, dropped} JSON here (outside the repo)")
+    p_resolve.add_argument("--amazon-source", choices=("canopy", "browser"), default="canopy",
+                           help="where a product comes from: the Canopy API (default), or "
+                                "the plan's own product, read off the page in Chrome")
     p_resolve.set_defaults(func=cmd_resolve)
     p_check = sub.add_parser("check")
     p_check.add_argument("--base", required=True)

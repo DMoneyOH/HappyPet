@@ -29,6 +29,15 @@ Env:
                     exits 0. For the manual-resolve flow (Amazon scrape is
                     blocked): the workflow can then open a PR carrying the
                     placeholders for manual_resolve.py to fill in.
+  AMAZON_SOURCE     "canopy" (default): products come from the Canopy API alone
+                    (canopy_source.py; needs CANOPY_API_KEY, honours the monthly
+                    quota CANOPY_MONTHLY_QUOTA, counted in CANOPY_USAGE_FILE). When
+                    Canopy finds nothing for a topic, that topic is held: PA-API and
+                    the scrape are NOT tried. "ladder": the old PA-API, then anonymous
+                    scrape, path, with no Canopy call. (refill_cli.py's own flag,
+                    --amazon-source canopy|browser, chooses between Canopy and the
+                    Chrome session's read: a different choice.) A Canopy auth, quota,
+                    ledger or transport failure aborts the run (exit 2), writing nothing.
   GEMINI_API_KEY    topic ideation + product fit-check
   IMPACT_*          optional Chewy enrichment via chewy_lookup
 """
@@ -47,7 +56,9 @@ import urllib.request
 from pathlib import Path
 
 from json_io import read_json, write_products
+import canopy_source
 import categories
+from amazon_common import ASIN_RE, is_sponsored_name, pick_runners_up
 import generate_posts as gp
 
 REPO_DIR      = Path(__file__).parent.resolve()
@@ -55,7 +66,6 @@ PRODUCTS_PATH = REPO_DIR / "products.json"
 RESULT_PATH   = REPO_DIR / "REFILL_RESULT.json"
 
 AFFILIATE_TAG = os.environ.get("AMAZON_PAAPI_PARTNER_TAG", "happypetdc-20")
-ASIN_RE       = re.compile(r"^B0[A-Z0-9]{8}$")
 # Real product photos only -- .svg on this host is a placeholder sprite
 IMAGE_HOST_RE = re.compile(
     r"^https://m\.media-amazon\.com/images/I/[^\s\"']+\.(?:jpg|jpeg|png|webp)$", re.IGNORECASE)
@@ -71,6 +81,8 @@ THRESHOLD = int(os.environ.get("REFILL_THRESHOLD", "1"))
 BATCH     = int(os.environ.get("REFILL_BATCH", "10"))
 FORCE     = os.environ.get("FORCE_REFILL", "") == "1"
 PLACEHOLDERS_ONLY = os.environ.get("REFILL_PLACEHOLDERS_ONLY", "") == "1"
+AMAZON_SOURCES = ("canopy", "ladder")
+AMAZON_SOURCE = os.environ.get("AMAZON_SOURCE", "canopy").strip().lower()
 
 # The four Pet [Category] Pinterest boards, as post_pins.TOPICAL_EVENT labels.
 # No DOGS/CATS species label: the species board comes from `species`, and a
@@ -364,7 +376,7 @@ def validate_candidate(card: dict) -> bool:
     # "Sponsored Ad - " straight into the image alt text, which sits outside
     # the surrounding-markup ">Sponsored<" / popover-class checks above.
     # Catch that case here so a paid placement never becomes the "best pick".
-    if name.strip().lower().startswith("sponsored"):
+    if is_sponsored_name(name):
         return False
     return bool(name
                 and ASIN_RE.match(card.get("asin") or "")
@@ -390,23 +402,30 @@ def llm_fit_check(topic_title: str, product_name: str) -> bool:
         return False
 
 
-def first_brand_word(name: str) -> str:
-    return name.split()[0].lower() if name and name.split() else ""
-
-
-def resolve_product(topic_title: str, query: str) -> dict | None:
+def resolve_product(topic_title: str, query: str, asin: str | None = None) -> dict | None:
     """
-    Search Amazon and return {name, asin, image, price, stars, runners_up}
+    Find a product and return {name, asin, image, price, stars, runners_up}
     for the first verified card, or None (caller keeps placeholders).
+
+    AMAZON_SOURCE=canopy (the default) asks Canopy and nothing else: by `asin` when
+    it is a real one (a half-resolved entry), else by searching `query`. When Canopy
+    finds nothing the topic is held; PA-API and the scrape are not tried. AMAZON_SOURCE
+    =ladder runs PA-API, then the scrape, and never calls Canopy.
     """
     cards = []
-    if PAAPI_ACCESS_KEY and PAAPI_SECRET_KEY:
+    if AMAZON_SOURCE == "canopy":
+        # A fatal CanopyError (auth, quota, ledger, transport) is not caught here: it
+        # aborts the run (see main).
+        found = canopy_source.lookup(canopy_client(), query, asin)
+        if found:
+            cards = [found]
+    if AMAZON_SOURCE == "ladder" and PAAPI_ACCESS_KEY and PAAPI_SECRET_KEY:
         try:
             cards = paapi_search(query)
             time.sleep(1.2)  # PA-API default throttle is 1 request/second
         except RuntimeError as exc:
             log(f"'{query}': {exc} -- falling back to scrape", "WARN")
-    if not cards:
+    if AMAZON_SOURCE == "ladder" and not cards:
         try:
             body = fetch_search_html(query)
             cards = parse_search_results(body)
@@ -424,14 +443,19 @@ def resolve_product(topic_title: str, query: str) -> dict | None:
     top = valid[0]
     if not llm_fit_check(topic_title, top["name"]):
         return None
-    top_brand = first_brand_word(top["name"])
-    runners = []
-    for c in valid[1:]:
-        if first_brand_word(c["name"]) not in {top_brand, *map(first_brand_word, runners)}:
-            runners.append(c["name"])
-        if len(runners) == 2:
-            break
-    return {**top, "runners_up": "; ".join(runners)}
+    runners = pick_runners_up(top["name"], [c["name"] for c in valid[1:]])
+    return {**top, "runners_up": "; ".join(runners) or top.get("runners_up", "")}
+
+
+_CANOPY = None
+
+
+def canopy_client() -> "canopy_source.CanopyClient":
+    """One client per run, so one usage ledger read and one call count."""
+    global _CANOPY
+    if _CANOPY is None:
+        _CANOPY = canopy_source.CanopyClient()
+    return _CANOPY
 
 
 def chewy_enrich(name: str, upc: str | None = None) -> dict:
@@ -614,6 +638,16 @@ def build_entry(t: dict) -> dict:
 # ----------------------------------------------------------------------- main
 
 def main() -> None:
+    if AMAZON_SOURCE not in AMAZON_SOURCES:
+        raise SystemExit(f"AMAZON_SOURCE must be canopy or ladder, not {AMAZON_SOURCE!r}")
+    try:
+        _run()
+    except canopy_source.CanopyError as exc:
+        log(f"CANOPY ABORT ({type(exc).__name__}): {exc} -- nothing was written", "ERROR")
+        sys.exit(2)
+
+
+def _run() -> None:
     products = load_products()
     pub = published_slugs()
     count = unpublished_count(products, pub)
@@ -634,7 +668,8 @@ def main() -> None:
             continue
         query = entry.get("amazon_search_query") or entry.get("keyword") or entry.get("name", "")
         log(f"backfill: {entry['topic']} (query: '{query}')")
-        resolved = resolve_product(entry.get("title", entry["topic"]), query)
+        resolved = resolve_product(entry.get("title", entry["topic"]), query,
+                                   asin=entry.get("asin"))
         if resolved:
             apply_resolution(entry, resolved)
             backfilled.append(entry["topic"])
@@ -681,6 +716,8 @@ def main() -> None:
     RESULT_PATH.write_text(json.dumps(result, indent=2))
     log(f"DONE -- backfilled {len(backfilled)}, new resolved {len(added_resolved)}, "
         f"new placeholder {len(added_placeholder)}, backfill still held {len(still_held)}")
+    if _CANOPY is not None:
+        log(f"canopy calls this run: {_CANOPY.calls}")
 
     # Honest gate: a refill that ran and resolved nothing at all is a failure --
     # except placeholders-only mode, whose whole point is placeholders (but it

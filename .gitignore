@@ -66,3 +66,7 @@ pr_body.md
 /BETA_PLAN_REVIEW.md
 /PIPELINE_AUDIT_HANDOVER.md
 /CLAUDE.md
+
+# Raw Canopy API bodies recorded by capture_canopy_fixtures.py: third-party Amazon data,
+# kept local. TestCanopyRealBodies skips where they are absent.
+_test_fixtures/canopy/
