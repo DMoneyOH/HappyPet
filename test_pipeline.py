@@ -15728,6 +15728,9 @@ class TestHomeGuides(unittest.TestCase):
         by_slug = {p["slug"]: p["url"] for p in posts}
         self.assertEqual(re.findall(r'<li class="related-card">\s*<a href="([^"]+)"', html),
                          [by_slug[s] for s in data["home_order"]])
+        # The phone strip's closing card: last in the list, a link to /guides/.
+        self.assertRegex(html, r'<li class="related-card guides-more">\s*<a href="/guides/">'
+                               rf'(?s:.*?)See all {len(data["slugs"])} guides</span>\s*</a>\s*</li>\s*</ul>')
 
     # -- the even grid and the phone strip (CSS, pinned as text) -------------
     # Chromium measured the real render: 8 cards = 4 + 4 from 640px up, 11 in
@@ -15743,8 +15746,16 @@ class TestHomeGuides(unittest.TestCase):
 
     def _phone_css(self):
         css = self._css()
-        start = css.index("@media (max-width: 639px) {\n  .guides-scroll")
+        start = css.index("@media (max-width: 639px) {")
         return css[start:css.index("\n}\n", start)]
+
+    PHONE_CAP_RULE = re.compile(
+        r"\.guides \.related-card:nth-child\(n\+(\d+)\):not\(\.guides-more\) \{ display: none; \}")
+
+    def _phone_cap(self):
+        rule = self.PHONE_CAP_RULE.search(self._phone_css())
+        self.assertIsNotNone(rule, "the phone cap rule is gone, or is outside the phone media query")
+        return int(rule.group(1)) - 1
 
     def test_the_home_cap_is_whole_rows_of_the_grid(self):
         css = self._css()
@@ -15756,7 +15767,33 @@ class TestHomeGuides(unittest.TestCase):
         cap = int(cap_rule.group(1)) - 1
         self.assertEqual(cap % columns, 0, f"cap {cap} leaves a short row in {columns} columns")
         self.assertGreaterEqual(cap, 2 * columns, "the cap shows fewer than two rows")
-        self.assertEqual(len(re.findall(r"nth-child\(n\+\d+\)", css)), 1, "a second cap rule")
+        # One cap from 640px up and one on a phone, and no third.
+        self.assertEqual(len(re.findall(r"nth-child\(n\+\d+\)", css)), 2, "an unexpected cap rule")
+
+    def test_the_phone_shows_six_guides_split_three_and_three(self):
+        cap = self._phone_cap()
+        self.assertEqual(cap, 6)
+        shown = [self._species(s) for s in self._data()["home_order"][:cap]]
+        self.assertEqual(shown.count("dog"), 3, shown)
+        self.assertEqual(shown.count("cat"), 3, shown)
+
+    def test_the_see_all_card_ends_the_strip_on_a_phone_only(self):
+        css = self._css()
+        # Hidden everywhere by default, shown only inside the phone query.
+        self.assertIn(".guides .guides-more { display: none; }", css)
+        self.assertIn(".guides .guides-more { display: block; }", self._phone_css())
+        self.assertNotIn("guides-more { display: block", css.replace(self._phone_css(), ""))
+        # The phone cap spares it, so it is not hidden with cards 7 and up.
+        self.assertIn(":not(.guides-more)", self.PHONE_CAP_RULE.search(self._phone_css()).group(0))
+        band = self.layout[self.layout.index('<section class="guides"'):]
+        band = band[:band.index("</section>")]
+        card = re.search(r'<li class="related-card guides-more">.*?</li>', band, re.S).group(0)
+        # It is the last item of the list and links to /guides/ with a text name.
+        self.assertGreater(band.index(card), band.index("{%- endfor %}"))
+        self.assertTrue(band.index(card) > band.rindex("<li class=\"related-card\">"))
+        self.assertIn('href="{{ site.baseurl }}/guides/"', card)
+        self.assertIn('<span class="related-title">See all {{ site.data.home_guides.home_order.size }} guides</span>', card)
+        self.assertIn('aria-hidden="true"', card)  # the arrow tile only; the name is the text
 
     def test_the_phone_strip_is_one_snapping_row(self):
         phone = self._phone_css()

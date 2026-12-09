@@ -656,12 +656,28 @@ button { font: inherit; color: inherit; }
   .guides .related-card:nth-child(n+9) { display: none; }
 }
 
-/* Below 640px the same list is one row that swipes sideways. Each card is 64%
-   of the strip, so the next one shows at the right edge. The strip runs to the
-   screen edges and the first card lines up with the page margin. The region is
-   focusable (tabindex) so the arrow keys scroll it; Tab through the links also
-   scrolls the focused card into view. */
+/* The "See all N guides" card closes the phone strip only. From 640px the
+   heading's link does that job. */
+.guides .guides-more { display: none; }
+.guides-more-tile {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 2.4rem;
+  font-weight: 800;
+}
+
+/* Below 640px the first 6 guides (3 dog and 3 cat, by home_order) and the
+   "See all" card sit in one row that swipes sideways; the other guides stay in
+   the markup. Each card is 64% of the strip, so the next one shows at the right
+   edge. The strip runs to the screen edges and the first card lines up with the
+   page margin. The region is focusable (tabindex) so the arrow keys scroll it;
+   Tab through the links also scrolls the focused card into view. */
 @media (max-width: 639px) {
+  .guides .related-card:nth-child(n+7):not(.guides-more) { display: none; }
+  .guides .guides-more { display: block; }
   .guides-scroll {
     margin-inline: calc(-1 * var(--gut));
     padding-inline: var(--gut);

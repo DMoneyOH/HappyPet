@@ -60,7 +60,9 @@ layout: default
 
   All of the list is in the markup. The CSS decides what shows: from 640px up
   the first 8 fill two complete rows of four (the rest sit on /guides/, which
-  "See all guides" opens); below 640px every card sits in one swipe strip.
+  "See all guides" opens); below 640px the first 6 sit in one swipe strip
+  that ends with a "See all N guides" card (.guides-more, a phone-only link
+  to /guides/). Cards 7 and up stay in the markup either way.
   The order is home_order in _data/home_guides.json, not slugs: slugs feeds
   the "More reviews" links on every post and stays as it was. The same loop
   is in guides.md, which shows every guide in an even grid, in slugs order.
@@ -95,6 +97,13 @@ layout: default
         {%- endif -%}
       {%- endfor -%}
     {%- endfor %}
+    <li class="related-card guides-more">
+      <a href="{{ site.baseurl }}/guides/">
+        <span class="guides-more-tile" aria-hidden="true">&rarr;</span>
+        <span class="eyebrow">Buying guides</span>
+        <span class="related-title">See all {{ site.data.home_guides.home_order.size }} guides</span>
+      </a>
+    </li>
   </ul>
   </div>
   </div>
