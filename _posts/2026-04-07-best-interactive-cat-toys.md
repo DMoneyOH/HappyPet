@@ -26,7 +26,7 @@ Interactive cat toys are the ones that move, hide or hold a reward, so your cat 
 
 - **Best for solo play and more than one cat: Catstages Tower of Tracks.** Our pick. Three levels, each with a ball that spins around its track.
 - **Best hands-free play: PetSafe Bolt Automatic Laser Cat Toy.** A random laser pattern that shuts itself off after 15 minutes. Batteries aren't included.
-- **Best for chasers: Frisco Mouse Hunter Electronic Cat Toy.** An electronic mouse that moves under a fabric cover. Batteries aren't included.
+- **Best for chasers: [Potaroma 3-in-1 Hide and Seek Cat Toy](https://www.amazon.com/dp/B0BX9KXKPH?tag=happypetdc-20).** A motorized feather that moves under a removable cover, with a butterfly that spins on top. The listing gives two power details, so read it before you buy.
 - **Best for cats that react to catnip: KONG Refillables.** A plush toy with a catnip pouch you can refill. If your cat ignores catnip, skip this one.
 - **Best for food-driven cats: Trixie Activity Fun Board.** A puzzle board your cat works for treats or kibble.
 
@@ -42,7 +42,7 @@ Watch your cat for a day and match the toy to what you see:
 
 - **Swats at anything that rolls:** the Catstages Tower of Tracks. The balls run in their tracks instead of rolling off under the couch.
 - **Chases light, shadows and bugs on the wall:** the PetSafe Bolt. Finish each session with a toy your cat can actually catch.
-- **Pounces on your feet under the blanket:** the Frisco Mouse Hunter, since the mouse moves under a fabric cover the same way.
+- **Pounces on your feet under the blanket:** the Potaroma, since its feather moves under a cover the same way.
 - **Rolls, rubs and kicks after a sniff of catnip:** the KONG Refillables. A cat that shrugs at catnip gets little from it.
 - **Begs, raids the treat drawer or bolts its food:** the Trixie Activity Fun Board, which makes your cat work for each piece.
 
@@ -91,19 +91,19 @@ KONG Refillables are soft plush toys with a pouch you refill with catnip, so you
 * Only worth it for cats who react to catnip.
 * Catnip refills are sold separately.
 
-### Frisco Mouse Hunter Electronic Cat Toy
+### [Potaroma 3-in-1 Hide and Seek Cat Toy](https://www.amazon.com/dp/B0BX9KXKPH?tag=happypetdc-20)
 
-The Frisco Mouse Hunter puts a small electronic mouse under a fabric cover, where it moves and hides. Your cat sees the bump moving and hears it, but can't get straight at it, which is the setup that brings out stalking and pouncing.
+The Potaroma puts a motorized feather under a removable cover, with a butterfly that spins on top. The listing says the feather moves in irregular patterns and pops out unpredictably. It has 3 feather modes, and the feather and the butterfly can run together or separately. Take the cover off and the feather is fully exposed.
 
 **Pros:**
-* The mouse moves under fabric, out of direct reach.
-* Brings out stalking and pouncing.
-* Movement is hard to predict.
-* Runs on batteries, so it doesn't need you.
+* A feather moves under a cover.
+* Motorized, with irregular movement.
+* 3 feather modes, and the butterfly runs with or without the feather.
+* The cover comes off to leave the feather exposed.
 
 **Cons:**
-* Can be a bit noisy during operation.
-* Requires batteries (not included).
+* The listing gives two power details: a built-in rechargeable battery, and one AA battery included.
+* The cover is 22.8 inches square, so it takes floor space.
 
 ### Trixie Activity Fun Board
 
@@ -126,7 +126,7 @@ The Trixie Activity Fun Board is a plastic puzzle board with five different modu
 | Catstages Tower of Tracks Interactive Cat Toy | Independent play, batting, multiple cats | $ | See listing | [On Amazon](https://www.amazon.com/dp/B00DT2WL26?th=1&tag=happypetdc-20) |
 | PetSafe Bolt Automatic Laser Cat Toy | High-energy cats | $$ | - | - |
 | Kong Refillables Catnip Toy | Catnip lovers, sensory play, cuddling | $ | - | - |
-| Frisco Mouse Hunter Electronic Cat Toy | Hunting instincts, active play | $$ | - | - |
+| Potaroma 3-in-1 Hide and Seek Cat Toy | Hunting instincts, active play | $$ | - | [On Amazon](https://www.amazon.com/dp/B0BX9KXKPH?tag=happypetdc-20) |
 | Trixie Activity Fun Board | Puzzles, food-driven cats | $$$ | - | - |
 
 *Price Range Key: $ = Under $15, $$ = $15-$30, $$$ = Over $30*
@@ -153,18 +153,18 @@ Our pick is the Catstages Tower of Tracks, because it needs no batteries and no 
 
 ### Is a laser toy enough on its own?
 
-A laser gives your cat nothing to catch. End each session by tossing a physical toy for your cat to pounce on, and keep a toy it can grab around too, like the KONG Refillables or the Frisco Mouse Hunter.
+A laser gives your cat nothing to catch. End each session by tossing a physical toy for your cat to pounce on, and keep a toy it can grab around too, like the KONG Refillables or the Potaroma.
 
 ### Which toy suits a cat that ignores catnip?
 
-Skip the KONG Refillables and go by play style instead. The Tower of Tracks suits a batter, the Frisco Mouse Hunter suits a pouncer, and the Trixie Activity Fun Board suits a cat that cares most about food.
+Skip the KONG Refillables and go by play style instead. The Tower of Tracks suits a batter, the Potaroma suits a pouncer, and the Trixie Activity Fun Board suits a cat that cares most about food.
 
 ### Which of these toys need batteries?
 
-The PetSafe Bolt and the Frisco Mouse Hunter both run on batteries, and neither comes with them. The Tower of Tracks, the KONG Refillables and the Trixie Activity Fun Board need none.
+The PetSafe Bolt runs on batteries, and they are not included. The Potaroma's listing gives two power details, so read it before you buy. The Tower of Tracks, the KONG Refillables and the Trixie Activity Fun Board need none.
 
 ## Our pick
 
-Most cats that need an interactive toy need one that works without a person on the other end. The Catstages Tower of Tracks does that at the low end of the price range, and its three levels make room for more than one cat. Add the PetSafe Bolt or the Frisco Mouse Hunter for a chaser, the KONG Refillables for a cat that reacts to catnip, or the Trixie board for a cat that plays for food.
+Most cats that need an interactive toy need one that works without a person on the other end. The Catstages Tower of Tracks does that at the low end of the price range, and its three levels make room for more than one cat. Add the PetSafe Bolt or the Potaroma for a chaser, the KONG Refillables for a cat that reacts to catnip, or the Trixie board for a cat that plays for food.
 
 [Catstages Tower of Tracks](https://www.amazon.com/dp/B00DT2WL26?th=1&tag=happypetdc-20)
