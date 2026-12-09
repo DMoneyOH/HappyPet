@@ -23,7 +23,7 @@ Sometimes, despite the best intentions, a real home can feel a little... chaotic
 
 ## Quick Picks: the Top Dog Crate Recommendations
 
-For overall versatility and value, the MidWest Homes for Pets New World Dog Crate stands out. If portability is your priority, the Frisco Fold & Carry Double Door Collapsible Wire Dog Crate is a fantastic choice. For travel or a more den-like feel, the PetSafe Happy Ride Collapsible Travel Crate is hard to beat for durability. And for a reliable basic on a budget, the Amazon Basics Single-Door Folding Metal Dog Crate offers unbeatable practicality.
+For overall versatility and value, the MidWest Homes for Pets New World Dog Crate stands out. If portability is your priority, the Precision Pet Products Two Door Wire Dog Crate collapses for storage and transport. For travel or a more den-like feel, the PetSafe Happy Ride Collapsible Travel Crate is hard to beat for durability. And for a reliable basic on a budget, the Amazon Basics Single-Door Folding Metal Dog Crate offers unbeatable practicality.
 
 ### Featured Pick: MidWest Homes for Pets 42-Inch New World Dog Crate
 
@@ -51,20 +51,19 @@ Amazon's customer review summary, read Oct 29, 2026:
 
 <!-- /amazon-review-summary -->
 
-### Frisco Fold & Carry Double Door Collapsible Wire Dog Crate
+### [Precision Pet Products Two Door Wire Dog Crate](https://www.amazon.com/dp/B003C5K5A0?tag=happypetdc-20)
 
-The Frisco Fold & Carry crate is a fantastic option for those who need a reliable, everyday dog crate that also offers impressive portability. Its clever design allows it to fold down flat in seconds, making it super easy to store away when not in use or transport for trips to grandma's house. The double-door setup is convenient, giving you more options for positioning the crate in your home or car. The secure, easy-to-use latches and the durable electro-coat finish help prevent rust. It's a sturdy, no-frills option.
+The Precision Pet Products Two Door Wire Dog Crate is a wire crate with two doors and a 5-point locking system. The listing calls it collapsible, easy to store and easy to transport. It has a rust-resistant finish, rounded corners, non-skid rubber feet, a removable shatter-resistant pan and a divider panel for adjusting the space as a puppy grows. The 24-inch size measures 24 by 18 by 19 inches and is listed for pets of 15 to 30 pounds. The listing says to buy a size up if you are in doubt.
 
 **Pros:**
-* Folds down quickly and compactly
-* Double doors for flexible access
-* Durable wire construction
-* Affordable price point
-* Easy to clean removable tray
+* Two doors and a 5-point locking system
+* Collapsible, per the listing
+* Removable pan for cleanup
+* Divider panel included
 
 **Cons:**
-* Can be noisy if not placed on a soft surface
-* No divider panel included
+* Listed as standard-duty wire construction
+* The 24-inch size is for pets of 15 to 30 pounds, so larger dogs need a bigger size
 
 ### PetSafe Happy Ride Collapsible Travel Crate
 
@@ -101,7 +100,7 @@ For those seeking a straightforward, budget-friendly dog crate that gets the job
 | Product | Best For | Price Range | Rating | Check price |
 | :------------------------------------------------ | :---------------------------- | :---------- | :--------- | --- |
 | MidWest Homes for Pets New World Dog Crate | Overall Value & Versatility | \$\$-$$$ | 4.7/5 (as of Oct 17, 2026) | [On Amazon](https://www.amazon.com/dp/B01DLS2EX8?th=1&tag=happypetdc-20) |
-| Frisco Fold & Carry Double Door Collapsible Crate | Portability & Everyday Use | \$\$ | 4.5/5 | - |
+| Precision Pet Products Two Door Wire Dog Crate | Portability & Everyday Use | \$\$ | 4.6/5 (as of Dec 9, 2026) | [On Amazon](https://www.amazon.com/dp/B003C5K5A0?tag=happypetdc-20) |
 | PetSafe Happy Ride Collapsible Travel Crate | Travel & Cozy Den | \$\$\$ | 4.5/5 (as of Oct 17, 2026) | - |
 | Amazon Basics Single-Door Folding Metal Dog Crate | Budget-Friendly & Basic Needs | \$ | 4.7/5 (as of Oct 17, 2026) | - |
 

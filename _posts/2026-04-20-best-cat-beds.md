@@ -34,7 +34,7 @@ This roundup compares fabrics and construction across five beds, along with Amaz
 | 2 | Cozy Cave Cat Bed | Enclosed design, warm interior |
 | 3 | PetFusion Ultra‑Plush Cat Bed | Orthopedic foam, modern look |
 | 4 | K&H Pet Products Original Pet Cot | Elevated, breathable mesh |
-| 5 | Frisco Fold‑N‑Lay Cat Bed | Portable, budget‑friendly |
+| 5 | FurHaven ThermaNAP Self-Warming Cat Mat | Thin self-warming mat for crates |
 
 ### Featured Pick: Bedsure ComfyFleece Cute Cat Couch for Pets, 24inch, Cream  
 
@@ -66,7 +66,7 @@ Amazon's customer review summary, read Oct 28, 2026:
 
 **K&H Pet Products Original Pet Cot** – An elevated, mesh‑bottom cot that lets air pass underneath. The raised design keeps the bed up off the floor. The downside is that the thin fabric may feel less cushy for cats that like to sink into a plush surface.  
 
-**Frisco Fold‑N‑Lay Cat Bed** – A budget‑friendly option that folds flat for storage or travel. The polyester fabric is lightweight and easy to clean, and the simple shape works well in crates or on the floor. The thin padding may be too little for long naps, and the low‑profile design doesn’t provide the same sense of “ownership” as a larger, cozier bed.  
+**[FurHaven ThermaNAP Self-Warming Cat Mat](https://www.amazon.com/dp/B06XF6VH2N?tag=happypetdc-20)** – A thin mat, 22 by 17 inches and 0.25 inch thick, that weighs 2.4 ounces. FurHaven says it has a layer of self-warming material that reflects the pet's own body heat, and the listing says it fits into dog crates, pet carriers and window seats. It is polyester, machine washable per the listing, and recommended for pets up to 20 pounds. At 0.25 inch it is a mat, not a plush bed, so it will not cushion like a thick bed.  
 
 ## Comparison Table  
 
@@ -76,7 +76,7 @@ Amazon's customer review summary, read Oct 28, 2026:
 | Cozy Cave Cat Bed | Shy or den‑loving cats | $ | Quick | - |
 | PetFusion Ultra‑Plush Cat Bed | Older cats needing joint support | $$ | Long | - |
 | K&H Pet Products Original Pet Cot | Hot climates, easy cleaning | $$ | Moderate | - |
-| Frisco Fold‑N‑Lay Cat Bed | Travel, tight budgets | $ | Quick | - |
+| FurHaven ThermaNAP Self-Warming Cat Mat | Crates, carriers, tight budgets | $ | Quick | [On Amazon](https://www.amazon.com/dp/B06XF6VH2N?tag=happypetdc-20) |
 
 ## Buying Guide  
 
