@@ -33,7 +33,7 @@ These keep your dog busy without you:
 - **Best stuffable chew toy: [KONG Classic (medium)](https://www.amazon.com/dp/B000AYN7LU?tag=happypetdc-20).** Pack the hollow center with treats or peanut butter, and your dog works at it alone.
 - **Best for puzzle solvers: [Nina Ottosson Dog Tornado](https://www.amazon.com/dp/B07239T47Y?tag=happypetdc-20).** Stacked layers that spin to uncover hidden compartments.
 - **Best plush hide-and-seek for a big dog: [Outward Hound Hide-A-Squirrel](https://www.amazon.com/dp/B005VS9WO6?tag=happypetdc-20).** Six squeaky squirrels to pull out of a plush trunk, in the XL size.
-- **Best for a gentle, nose-first dog: Frisco Hide and Seek Plush Puzzle.** Small squeaky toys hidden in a plush den.
+- **Best for a gentle, nose-first dog: [ZippyPaws Burrow Chipmunk Log](https://www.amazon.com/dp/B008PFB3HG?tag=happypetdc-20).** A plush log with 3 small squeaky chipmunks hidden inside.
 
 These need you, at least part of the time:
 
@@ -93,27 +93,24 @@ It's not for every dog. If yours doesn't naturally grab and pull things, they'll
 
 ---
 
-### Frisco Hide and Seek Plush Puzzle
+### [ZippyPaws Burrow Chipmunk Log](https://www.amazon.com/dp/B008PFB3HG?tag=happypetdc-20)
 
-This is a softer, quieter option, a plush "den" (tree trunk, barn, or similar) with several small squeaky toys hidden inside. The dog's job is to sniff them out and pull them free. It engages their nose and natural hunting instincts rather than food motivation.
-
-It's not built for dogs who chew aggressively, the plush pieces won't survive that. It suits gentle players or dogs who are more scent-oriented. The small pieces can also get lost under furniture fairly easily.
+The ZippyPaws Burrow Chipmunk Log is a plush log with 3 small squeaky chipmunks, which ZippyPaws calls Miniz, hidden inside. The dog's job is to find them and pull them out. ZippyPaws lists it for dogs of all breeds, sizes and life stages, but not for extra tough chewers. The listing says the log is machine washable, and that the Miniz can be swapped for any other ZippyPaws Miniz as long as the log stays intact. It measures 14 by 6 by 6 inches.
 
 **Pros:**
-- Engages scent and hunting instincts, not just food drive
-- Quiet, good for apartments or evenings
-- Multiple squeaky pieces add variety
+- Hide-and-seek play with 3 small squeaky chipmunks
+- Machine washable, per the listing
+- Refillable with any ZippyPaws Miniz while the log stays intact
 
 **Cons:**
-- Will not survive aggressive chewing
-- Small pieces get lost easily
-- Squeakers wear out over time
+- Not recommended for extra tough chewers, per ZippyPaws
+- Refilling only works while the log itself is intact
 
 ---
 
 ### [Outward Hound Hide-A-Squirrel](https://www.amazon.com/dp/B005VS9WO6?tag=happypetdc-20)
 
-A plush tree trunk with six squeaky squirrels tucked inside, in the XL size. The dog's job is to find each squirrel and pull it free, and with the squirrels left out it works as a plain fetch toy. It sits close to the Frisco puzzle above in concept, so pick by size: this XL trunk suits bigger dogs, and small dogs may find the opening wide enough to empty it in one go.
+A plush tree trunk with six squeaky squirrels tucked inside, in the XL size. The dog's job is to find each squirrel and pull it free, and with the squirrels left out it works as a plain fetch toy. It sits close to the ZippyPaws log above in concept, so pick by size: this XL trunk suits bigger dogs, and small dogs may find the opening wide enough to empty it in one go.
 
 **Pros:**
 - Works as a hide-and-seek puzzle or a simple fetch toy
@@ -169,7 +166,7 @@ Technically a chew toy, but the hollow center takes treats, peanut butter or fro
 | [Chuckit! Ultra Ball](https://www.amazon.com/dp/B000F4AVPA?th=1&tag=happypetdc-20) | Outdoor fetch, active dogs | No, needs you | [On Amazon](https://www.amazon.com/dp/B000F4AVPA?th=1&tag=happypetdc-20) |
 | Kong Wobbler | Treat-motivated dogs | Yes | [On Amazon](https://www.amazon.com/dp/B003ALMW0M?th=1&tag=happypetdc-20) |
 | PetSafe Tug-A-Jug | Dogs who like to tug | Partial | [On Amazon](https://www.amazon.com/dp/B000KV7ZGQ?th=1&tag=happypetdc-20) |
-| Frisco Hide and Seek | Gentle dogs, scent play | Yes | - |
+| ZippyPaws Burrow Chipmunk Log | Gentle dogs, scent play | Yes | [On Amazon](https://www.amazon.com/dp/B008PFB3HG?tag=happypetdc-20) |
 | Outward Hound Hide-A-Squirrel | Plush-loving dogs, scent play | Yes, once loaded | [On Amazon](https://www.amazon.com/dp/B005VS9WO6?tag=happypetdc-20) |
 | Nina Ottosson Dog Tornado | Puzzle solvers who like rotating challenges | Yes, once loaded | [On Amazon](https://www.amazon.com/dp/B07239T47Y?tag=happypetdc-20) |
 | Trixie Activity Flip Board | Beginner problem-solvers | Partial, watch chewers | [On Amazon](https://www.amazon.com/dp/B0054Q9TMA?tag=happypetdc-20) |
