@@ -1,5 +1,5 @@
 {
-  "_about": "Buying guides the home page lists under its first screen, in this order. Each entry is a published post's slug (its file name without the date). home.html renders a card per slug, titled with the post's own title; a slug with no published post renders nothing, and test_pipeline.py::TestHomeGuides fails on it.",
+  "_about": "Buying guides the home page lists under its first screen. `slugs` is the guide list in its original order, and \"More reviews\" under each post reads it, so do not reorder it. `home_order` is the same slugs in the home page's own order: the first 8 are the desktop grid (4 dog and 4 cat guides, alternating), and the home phone strip shows all of them. A slug added to `slugs` must be added to `home_order` too (test_pipeline.py::TestHomeGuides checks). Each entry is a published post's slug (its file name without the date). home.html renders a card per slug, titled with the post's own title; a slug with no published post renders nothing, and test_pipeline.py::TestHomeGuides fails on it.",
   "slugs": [
     "best-grain-free-cat-food",
     "best-kitten-food",
@@ -12,5 +12,18 @@
     "best-dog-collars-small-breeds",
     "best-dog-dental-chews",
     "best-elevated-dog-beds"
+  ],
+  "home_order": [
+    "best-grain-free-cat-food",
+    "best-interactive-dog-toys",
+    "best-automatic-cat-feeder",
+    "best-dog-collars-small-breeds",
+    "best-cat-litter-odor-control",
+    "best-dog-dental-chews",
+    "best-interactive-cat-toys",
+    "best-elevated-dog-beds",
+    "best-kitten-food",
+    "best-wet-cat-food",
+    "best-cat-carrier-backpacks"
   ]
 }

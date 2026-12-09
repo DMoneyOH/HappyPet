@@ -17,6 +17,7 @@ on:
       - 'about.md'
       - 'cats.md'
       - 'dogs.md'
+      - 'guides.md'
       - 'contact.md'
       - 'privacy-policy.md'
       - 'hubs/**'
