@@ -29,7 +29,7 @@ For most small dogs, we'd start with a plain nylon collar that fits well: the Bl
 - **Best for everyday wear: Blueberry Florence Nylon Collar.** Our pick. High-density nylon, a plastic buckle and a chrome-coated D-ring, in a long list of colors. Rated 4.4/5 on Amazon (as of Oct 17, 2026).
 - **Best padded collar: KONG Comfort Padded Dog Collar.** Neoprene padding on the inside, a metal buckle and D-ring, and reflective stitching for walks before sunrise or after dark. Rated 4.6/5 (as of Oct 17, 2026). It's bulkier than the nylon picks, which matters on a toy breed.
 - **Best for crate time and rough play: [PetSafe KeepSafe Break-Away Collar](https://www.amazon.com/dp/B0002H3ZS0?tag=happypetdc-20).** PetSafe designs it to come apart when it snags or gets pulled. That also means it isn't made for a leash, so walk your dog on a second collar or a harness. Rated 4.4/5 (as of Oct 17, 2026).
-- **Best budget spare: Frisco Basic Nylon Dog Collar.** Nylon webbing, a plastic buckle and a metal D-ring, sold through Chewy.
+- **Best plain spare: [Country Brook Everyday Nylon Dog Collar](https://www.amazon.com/dp/B0091WMWBS?tag=happypetdc-20).** Nylon, 3/4 inch wide, with a quick-release closure. The Medium adjusts to necks from 13 to 16 inches. Rated 4.7/5 on Amazon (as of Dec 9, 2026).
 
 ### Featured Pick: [Blueberry Florence Nylon Collar](https://www.amazon.com/dp/B00HWQNFF2?th=1&tag=happypetdc-20)
 
@@ -81,18 +81,20 @@ For a multi-dog household, dogs that spend time in crates, or pups who just love
 *   Not suitable for leash attachment or walking.
 *   Limited color and style options.
 
-### Frisco Basic Nylon Dog Collar
+### [Country Brook Everyday Nylon Dog Collar](https://www.amazon.com/dp/B0091WMWBS?tag=happypetdc-20)
 
-Sometimes, simplicity and affordability are exactly what you need, and the Frisco Basic Nylon Dog Collar delivers on both fronts. Available through Chewy, this collar is a fantastic budget-friendly option for everyday use. It’s made from durable nylon webbing, which is easy to clean and stands up well to regular wear and tear. The plastic buckle is secure, and the metal D-ring provides a reliable attachment point for tags and leashes. While it doesn't boast fancy padding or reflective elements, it's a workhorse collar that gets the job done without fuss. If you're looking for an extra collar, a temporary solution, or simply prefer a no-frills approach, the Frisco Basic Nylon Dog Collar is an excellent, dependable choice that won't strain your wallet.
+The Country Brook Everyday Nylon Dog Collar is a plain nylon collar with a buckle closure, listed with a quick-release component. The Medium is 3/4 inch wide and adjusts to necks from 13 to 16 inches. Country Brook says it is sewn in the USA with heavy-duty hardware, comes in more than 30 colors and is machine washable. The listing says it is not for tie-out. Check your dog's neck measurement against the size range before you buy, since the listing also sells other sizes.
 
 **Pros:**
-*   Extremely budget-friendly, offering great value.
-*   Durable nylon construction is easy to clean and maintain.
-*   Simple, functional design for everyday use.
+*   Plain nylon in more than 30 colors.
+*   Quick-release buckle closure.
+*   Machine washable.
+*   Sewn in the USA with heavy-duty hardware, per Country Brook.
 
 **Cons:**
-*   Lacks comfort features like padding.
-*   Fewer features than premium options.
+*   Not for tie-out, per the listing.
+*   The listing mentions no padding.
+*   The Medium fits necks of 13 to 16 inches only.
 
 ## Comparison Table
 
@@ -101,7 +103,7 @@ Sometimes, simplicity and affordability are exactly what you need, and the Frisc
 | [Blueberry Florence Nylon Collar](https://www.amazon.com/dp/B00HWQNFF2?th=1&tag=happypetdc-20) | Everyday wear, style, and comfort            | $           | 4.4/5 (as of Oct 17, 2026) | [On Amazon](https://www.amazon.com/dp/B00HWQNFF2?th=1&tag=happypetdc-20) |
 | KONG Comfort Padded Dog Collar                           | Sensitive necks, added comfort, night walks  | $$          | 4.6/5 (as of Oct 17, 2026) | - |
 | PetSafe KeepSafe Break-Away Collar                       | Safety in a multi-dog home, unsupervised play | $           | 4.4/5 (as of Oct 17, 2026) | [On Amazon](https://www.amazon.com/dp/B0002H3ZS0?tag=happypetdc-20) |
-| Frisco Basic Nylon Dog Collar                            | Budget-friendly, no-frills, everyday use     | $           | 4.2/5      | - |
+| Country Brook Everyday Nylon Dog Collar | No-frills spare, everyday use | $ | 4.7/5 (as of Dec 9, 2026) | [On Amazon](https://www.amazon.com/dp/B0091WMWBS?tag=happypetdc-20) |
 
 ## Buying Guide: Choosing the Best Collar for Your Small Dog
 
