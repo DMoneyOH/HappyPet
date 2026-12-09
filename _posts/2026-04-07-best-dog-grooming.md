@@ -29,7 +29,7 @@ This guide covers brushes, clippers, and deshedders across different coat types,
 ## Quick Picks by Coat Type
 
 - **Double coat, heavy shedder:** [FURminator Undercoat Deshedding Tool](https://www.amazon.com/dp/B07MZDTG76?th=1&tag=happypetdc-20)
-- **Medium/long coat, tangles:** Hertzko Self-Cleaning Slicker Brush
+- **Medium/long coat, tangles:** [Hertzko Self-Cleaning Slicker Brush](https://www.amazon.com/dp/B08PDPVJHF?tag=happypetdc-20)
 - **Long, silky, or curly coat:** KONG Grooming Pin Brush
 - **All breeds, nail care:** PetSafe Deluxe Nail Clipper
 
@@ -62,7 +62,7 @@ Amazon's customer review summary, read Oct 29, 2026:
 
 ## Additional Picks
 
-### Hertzko Self-Cleaning Slicker Brush
+### [Hertzko Self-Cleaning Slicker Brush](https://www.amazon.com/dp/B08PDPVJHF?tag=happypetdc-20)
 
 The Hertzko is a solid everyday brush for medium to long-haired dogs that tangle. The fine bent-wire bristles work through the coat without the pins dragging uncomfortably, and the bristles retract at the press of a button so the hair wipes off instead of you picking it out by hand.
 
@@ -119,7 +119,7 @@ It won't make nail trimming fun, but it makes it easier. One limitation worth kn
 | Tool | Coat Type | Main Job | Replaces Regular Brushing? | Check price |
 |---|---|---|---|---|
 | [FURminator](https://www.amazon.com/dp/B07MZDTG76?th=1&tag=happypetdc-20) | Double coat | Undercoat removal | No, supplement, not replace | [On Amazon](https://www.amazon.com/dp/B07MZDTG76?th=1&tag=happypetdc-20) |
-| Hertzko Slicker | Medium/long | Detangle, surface hair | Yes for daily maintenance | - |
+| Hertzko Slicker | Medium/long | Detangle, surface hair | Yes for daily maintenance | [On Amazon](https://www.amazon.com/dp/B08PDPVJHF?tag=happypetdc-20) |
 | KONG Pin Brush | Long/silky/curly | Daily brushing | Yes | - |
 | PetSafe Nail Clipper | All breeds | Nail trimming | N/A | - |
 
