@@ -51,8 +51,8 @@ Amazon's customer review summary, read Oct 28, 2026:
 ### Armarkat Cat Tree Model A5201  
 This tower offers a solid wooden frame and several platforms that encourage vertical exploration. A minor drawback is that the top perch can feel a bit cramped for larger breeds, and the included toys may not engage every cat.  
 
-### Frisco 72‑Inch Cat Tree  
-Frisco’s design includes a wide base and multiple levels, giving cats plenty of space to stretch out. The carpeted platforms are soft and inviting, and the sturdy sisal posts attract avid scratchers.  
+### [Hey-brother 71.9-Inch Cat Tree Tower](https://www.amazon.com/dp/B0H3CCRBKY?tag=happypetdc-20)  
+Hey-brother's 71.9-inch tower has an extended dual base that the listing says makes it less likely to tip over. It has 3 extra-large platforms, a hanging hammock and a condo, and the listing says the resting areas are wide enough for a large cat like a Maine Coon to stretch out. It also has 11 sisal scratching posts, 2 scratching ropes and a toy ball, and it comes with an anti-tip device. The listing recommends placing it against a wall or in a corner and securing it. It measures 33.5 by 15.8 by 71.9 inches and weighs 42.45 pounds.  
 
 ### Go Pet Club 78‑Inch Cat Tree  
 With a towering height and several hide‑away condos, this model caters to cats who love privacy and height.  
@@ -74,7 +74,7 @@ Finally, think about maintenance. Removable, washable covers make cleaning easie
 |---------|----------|-------------|----------------|---|
 | Globlazer Heavy Duty Cat Tree, 74in, 7 Sisal Posts, 2 Padded Condos, Dark Grey | Sturdy, multi‑level play | $$$ | Heavy‑duty construction | [On Amazon](https://www.amazon.com/dp/B0DNPS3YTZ?th=1&tag=happypetdc-20) |
 | Armarkat Cat Tree Model A5201 | Natural wood look | $$ | Wooden frame | - |
-| Frisco 72‑Inch Cat Tree | Soft carpeted platforms | $$ | Carpet comfort | - |
+| Hey-brother 71.9-Inch Cat Tree Tower | Large cats, wide base | $$ | Extended dual base | [On Amazon](https://www.amazon.com/dp/B0H3CCRBKY?tag=happypetdc-20) |
 | Go Pet Club 78‑Inch Cat Tree | Height‑focused explorers | $$$ | Tallest design | - |
 | GoPet 72‑Inch Cat Tree with Hammock | Cats who love a swing | $$ | Integrated hammock | - |
 
