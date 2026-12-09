@@ -15662,7 +15662,7 @@ class TestHomeGuides(unittest.TestCase):
     def test_the_band_renders_the_data_with_the_post_title(self):
         start = self.layout.index('<section class="guides"')
         band = self.layout[start:self.layout.index("</section>", start)]
-        self.assertIn("{%- for hg_slug in site.data.home_guides.slugs -%}", band)
+        self.assertIn("{%- for hg_slug in site.data.home_guides.home_order -%}", band)
         self.assertIn("{%- if hg_post.slug == hg_slug -%}", band)
         self.assertIn('<span class="related-title">{{ hg_post.title }}</span>', band)
         # Assigns are global: the band must not touch the list's own `post`.
@@ -15674,6 +15674,60 @@ class TestHomeGuides(unittest.TestCase):
         self.assertLess(branch, band)
         self.assertLess(band, self.layout.index('<section class="chooser"'))
         self.assertLess(band, self.layout.index('<section class="index" id="reviews">'))
+
+    # -- the home order: a balanced desktop 8, "More reviews" untouched -------
+
+    # `slugs` feeds related-reviews.html (its order and length set the offset
+    # walk on every post page), so a reorder there changes links site-wide.
+    # Pinned here so that takes a deliberate edit of this list.
+    SLUGS_IN_RELATED_REVIEWS_ORDER = [
+        "best-grain-free-cat-food", "best-kitten-food", "best-wet-cat-food",
+        "best-automatic-cat-feeder", "best-cat-litter-odor-control",
+        "best-cat-carrier-backpacks", "best-interactive-cat-toys",
+        "best-interactive-dog-toys", "best-dog-collars-small-breeds",
+        "best-dog-dental-chews", "best-elevated-dog-beds"]
+
+    @classmethod
+    def _data(cls):
+        return json.loads((REPO / "_data" / "home_guides.json").read_text(encoding="utf-8"))
+
+    @staticmethod
+    def _species(slug):
+        path = next((REPO / "_posts").glob("[0-9]*-" + slug + ".md"))
+        return re.search(r"^species:\s*(\w+)", path.read_text(encoding="utf-8").split("---", 2)[1], re.M).group(1)
+
+    def test_slugs_keep_the_order_related_reviews_reads(self):
+        self.assertEqual(self._data()["slugs"], self.SLUGS_IN_RELATED_REVIEWS_ORDER)
+
+    def test_home_order_is_every_slug_exactly_once(self):
+        data = self._data()
+        self.assertEqual(sorted(data["home_order"]), sorted(data["slugs"]))
+        self.assertEqual(len(data["home_order"]), len(set(data["home_order"])))
+
+    def test_the_desktop_eight_are_half_dog_and_half_cat(self):
+        cap = int(self.CAP_RULE.search(self._css()).group(1)) - 1
+        shown = [self._species(s) for s in self._data()["home_order"][:cap]]
+        self.assertEqual(sorted(set(shown)), ["cat", "dog"], shown)
+        self.assertEqual(shown.count("dog"), cap // 2, shown)
+        self.assertEqual(shown.count("cat"), cap // 2, shown)
+
+    def test_the_band_renders_in_home_order_and_lists_every_guide(self):
+        data = self._data()
+        posts = []
+        for slug in data["slugs"]:
+            path = next((REPO / "_posts").glob("[0-9]*-" + slug + ".md"))
+            fm = path.read_text(encoding="utf-8").split("---", 2)[1]
+            cats = [c.strip() for c in re.search(r"^categories:\s*\[(.*)\]", fm, re.M).group(1).split(",")]
+            posts.append({"title": slug, "slug": slug, "categories": cats,
+                          "url": "/" + "/".join(cats) + "/" + slug + "/"})
+        site = {"posts": posts, "baseurl": "", "static_files": [],
+                "data": {"categories": {"topics": []}, "home_guides": data}}
+        start = self.layout.index('<section class="guides"')
+        band = self.layout[start:self.layout.index("</section>", start)]
+        html = _MiniLiquid(band).render({"site": site, "page": {"url": "/"}})
+        by_slug = {p["slug"]: p["url"] for p in posts}
+        self.assertEqual(re.findall(r'<li class="related-card">\s*<a href="([^"]+)"', html),
+                         [by_slug[s] for s in data["home_order"]])
 
     # -- the even grid and the phone strip (CSS, pinned as text) -------------
     # Chromium measured the real render: 8 cards = 4 + 4 from 640px up, 11 in

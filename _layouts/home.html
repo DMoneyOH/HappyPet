@@ -61,7 +61,9 @@ layout: default
   All of the list is in the markup. The CSS decides what shows: from 640px up
   the first 8 fill two complete rows of four (the rest sit on /guides/, which
   "See all guides" opens); below 640px every card sits in one swipe strip.
-  The same loop is in guides.md, which shows every guide in an even grid.
+  The order is home_order in _data/home_guides.json, not slugs: slugs feeds
+  the "More reviews" links on every post and stays as it was. The same loop
+  is in guides.md, which shows every guide in an even grid, in slugs order.
 {%- endcomment -%}
 <section class="guides" aria-labelledby="guides-heading">
   <div class="wrap">
@@ -71,7 +73,7 @@ layout: default
   </div>
   <div class="guides-scroll" role="region" aria-labelledby="guides-heading" tabindex="0">
   <ul class="related-list">
-    {%- for hg_slug in site.data.home_guides.slugs -%}
+    {%- for hg_slug in site.data.home_guides.home_order -%}
       {%- for hg_post in site.posts -%}
         {%- if hg_post.slug == hg_slug -%}
           {%- assign hg_topic = hg_post.categories | first -%}
