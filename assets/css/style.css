@@ -637,6 +637,51 @@ button { font: inherit; color: inherit; }
 /* Home page buying guides: the "More reviews" cards, in a band of their own. */
 .guides { border-bottom: 1px solid var(--rule-hard); }
 .guides .wrap { padding-block: 1.6rem; }
+.guides-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .3rem 1rem;
+  margin-bottom: 1rem;
+}
+.guides-head .related-heading { margin: 0; }
+.guides-all { font-size: .86rem; font-weight: 700; white-space: nowrap; }
+
+/* From 640px the grid is four columns (.related-list). The home band shows the
+   first 8 guides, two complete rows of four, so no row is left short. 8 is
+   twice that column count: change the two together (test_pipeline.py pins the
+   pair). The cards past 8 stay in the markup for the phone strip below and for
+   /guides/. */
+@media (min-width: 640px) {
+  .guides .related-card:nth-child(n+9) { display: none; }
+}
+
+/* Below 640px the same list is one row that swipes sideways. Each card is 64%
+   of the strip, so the next one shows at the right edge. The strip runs to the
+   screen edges and the first card lines up with the page margin. The region is
+   focusable (tabindex) so the arrow keys scroll it; Tab through the links also
+   scrolls the focused card into view. */
+@media (max-width: 639px) {
+  .guides-scroll {
+    margin-inline: calc(-1 * var(--gut));
+    padding-inline: var(--gut);
+    padding-bottom: .8rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: var(--gut);
+    scrollbar-width: thin;
+  }
+  .guides .related-list {
+    display: flex;
+    gap: 1rem;
+    width: max-content;
+  }
+  .guides .related-card {
+    flex: 0 0 min(64vw, 17rem);
+    scroll-snap-align: start;
+  }
+}
 
 .chooser-row {
   display: flex;
@@ -1352,6 +1397,21 @@ a.creed-num:focus-visible span { text-decoration: underline; }
 .related-card a:focus-visible img { filter: brightness(1); }
 .related-title { font-size: .86rem; font-weight: 700; line-height: 1.3; }
 .related-card a:hover .related-title { text-decoration: underline; text-underline-offset: 3px; }
+
+/* /guides/ (guides.md): every buying guide, however many there are. Rows wrap
+   and the last one is centred, so a count that does not fill the grid still
+   looks even. Two columns on a phone, four from 640px, the same as above. */
+.guides-index {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.2rem 1rem;
+  margin-top: 1.6rem;
+}
+.guides-index .related-card { flex: 0 0 calc((100% - 1rem) / 2); }
+@media (min-width: 640px) {
+  .guides-index .related-card { flex-basis: calc((100% - 3rem) / 4); }
+}
 
 .disclosure {
   margin-top: 1.8rem;

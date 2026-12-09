@@ -8008,7 +8008,8 @@ class TestDeployPathFilter(_PathFilter, unittest.TestCase):
     edit both deploys and reaches IndexNow, and no internal root doc deploys."""
 
     WORKFLOW = "deploy.yml"
-    PAGES = {"index.md", "about.md", "cats.md", "dogs.md", "contact.md", "privacy-policy.md"}
+    PAGES = {"index.md", "about.md", "cats.md", "dogs.md", "guides.md", "contact.md",
+             "privacy-policy.md"}
 
     def test_the_filter_is_pinned_to_the_pages_indexnow_submits(self):
         import indexnow
@@ -15674,6 +15675,108 @@ class TestHomeGuides(unittest.TestCase):
         self.assertLess(band, self.layout.index('<section class="chooser"'))
         self.assertLess(band, self.layout.index('<section class="index" id="reviews">'))
 
+    # -- the even grid and the phone strip (CSS, pinned as text) -------------
+    # Chromium measured the real render: 8 cards = 4 + 4 from 640px up, 11 in
+    # one scroll row below. This pins the numbers that make that so.
+
+    CAP_RULE = re.compile(
+        r"@media \(min-width: 640px\) \{\s*\.guides \.related-card:nth-child\(n\+(\d+)\) "
+        r"\{ display: none; \}\s*\}")
+
+    @staticmethod
+    def _css():
+        return (REPO / "assets" / "css" / "style.css").read_text(encoding="utf-8")
+
+    def _phone_css(self):
+        css = self._css()
+        start = css.index("@media (max-width: 639px) {\n  .guides-scroll")
+        return css[start:css.index("\n}\n", start)]
+
+    def test_the_home_cap_is_whole_rows_of_the_grid(self):
+        css = self._css()
+        columns = int(re.search(
+            r"@media \(min-width: 640px\) \{\s*\.related-list \{ grid-template-columns: repeat\((\d+), ",
+            css).group(1))
+        cap_rule = self.CAP_RULE.search(css)
+        self.assertIsNotNone(cap_rule, "the home cap rule is gone, or is no longer 640px and up only")
+        cap = int(cap_rule.group(1)) - 1
+        self.assertEqual(cap % columns, 0, f"cap {cap} leaves a short row in {columns} columns")
+        self.assertGreaterEqual(cap, 2 * columns, "the cap shows fewer than two rows")
+        self.assertEqual(len(re.findall(r"nth-child\(n\+\d+\)", css)), 1, "a second cap rule")
+
+    def test_the_phone_strip_is_one_snapping_row(self):
+        phone = self._phone_css()
+        for needle in ("overflow-x: auto", "scroll-snap-type: x", "display: flex",
+                       "scroll-snap-align: start"):
+            self.assertIn(needle, phone)
+        # The next card must show: a card is narrower than the strip.
+        basis = re.search(r"flex: 0 0 min\((\d+)vw,", phone)
+        self.assertIsNotNone(basis)
+        self.assertLess(int(basis.group(1)), 80)
+
+    def test_the_strip_can_be_scrolled_without_a_pointer(self):
+        band = self.layout[self.layout.index('<section class="guides"'):]
+        band = band[:band.index("</section>")]
+        scroller = re.search(r'<div class="guides-scroll"[^>]*>', band).group(0)
+        self.assertIn('tabindex="0"', scroller)
+        self.assertIn('role="region"', scroller)
+        self.assertIn('aria-labelledby="guides-heading"', scroller)
+        self.assertIn('id="guides-heading"', band)
+
+    def test_see_all_guides_opens_a_page_that_exists(self):
+        band = self.layout[self.layout.index('<section class="guides"'):]
+        band = band[:band.index("</section>")]
+        self.assertIn('<a class="guides-all" href="{{ site.baseurl }}/guides/">See all guides</a>', band)
+        page = (REPO / "guides.md").read_text(encoding="utf-8")
+        self.assertRegex(page, r"(?m)^permalink: /guides/\s*$")
+
+
+class TestGuidesPage(unittest.TestCase):
+    """/guides/ (guides.md) lists every guide in _data/home_guides.json, the
+    ones the home band hides from 640px up included, and centres its last row.
+    The page text goes through _MiniLiquid against the real posts' front matter;
+    the expected links are built from each post's own categories and slug."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.slugs = json.loads((REPO / "_data" / "home_guides.json").read_text(encoding="utf-8"))["slugs"]
+        cls.text = (REPO / "guides.md").read_text(encoding="utf-8")
+        posts = []
+        for slug in cls.slugs:
+            path = next((REPO / "_posts").glob("[0-9]*-" + slug + ".md"))
+            fm = path.read_text(encoding="utf-8").split("---", 2)[1]
+            cats = [c.strip() for c in re.search(r"^categories:\s*\[(.*)\]", fm, re.M).group(1).split(",")]
+            title = re.search(r'^title:\s*"?(.*?)"?\s*$', fm, re.M).group(1)
+            posts.append({"title": title, "slug": slug, "categories": cats,
+                          "url": "/" + "/".join(cats) + "/" + slug + "/"})
+        cls.posts = posts
+        # site.posts is newest first; the page must follow the data order, not that one.
+        site = {"posts": list(reversed(posts)), "baseurl": "", "static_files": [],
+                "data": {"categories": {"topics": []}, "home_guides": {"slugs": cls.slugs}}}
+        cls.html = _MiniLiquid(cls.text.split("---", 2)[2]).render({"site": site, "page": {"url": "/guides/"}})
+
+    def test_front_matter_gives_it_the_guides_url_and_a_title_without_the_brand(self):
+        fm = self.text.split("---", 2)[1]
+        self.assertRegex(fm, r"(?m)^permalink: /guides/\s*$")
+        self.assertRegex(fm, r"(?m)^layout: default\s*$")
+        self.assertRegex(fm, r"(?m)^title: Buying Guides\s*$")
+        self.assertRegex(fm, r"(?m)^description: \S")
+
+    def test_every_guide_is_linked_once_in_data_order(self):
+        links = re.findall(r'<li class="related-card">\s*<a href="([^"]+)"', self.html)
+        self.assertEqual(links, [p["url"] for p in self.posts])
+        self.assertGreater(len(links), 8, "no guide beyond the home cap to show")
+
+    def test_the_count_is_the_number_of_guides(self):
+        self.assertIn(f'<span class="count">{len(self.slugs)} guides</span>', self.html)
+
+    def test_the_last_row_is_centred(self):
+        css = (REPO / "assets" / "css" / "style.css").read_text(encoding="utf-8")
+        block = re.search(r"\.guides-index \{([^}]*)\}", css).group(1)
+        self.assertIn("flex-wrap: wrap", block)
+        self.assertIn("justify-content: center", block)
+        self.assertIn('class="related-list guides-index"', self.text)
+
 
 class TestPublishWritesTheHub(unittest.TestCase):
     """Acceptance (Director-approved 2026-10-14): the publish that takes a topic
@@ -15991,7 +16094,7 @@ class TestPublishedRootIsAllowlisted(unittest.TestCase):
     glob or a plain prefix."""
 
     PUBLIC = {
-        "index.md", "about.md", "cats.md", "dogs.md", "contact.md",
+        "index.md", "about.md", "cats.md", "dogs.md", "guides.md", "contact.md",
         "privacy-policy.md", "search.md", "search.json", "robots.txt",
         "favicon.ico", "favicon-16x16.png", "favicon-32x32.png",
         "apple-touch-icon.png", "assets",
@@ -16198,7 +16301,7 @@ class TestPublishedCopyAvoidsBannedVocabulary(unittest.TestCase):
 
     # A study's own words, quoted, and two proper names.
     EXEMPT_TEXT = ('"a very marked non-effect"', "Texsens Innovative Traveler", "Embark")
-    PAGES = ("about.md", "index.md", "_layouts/home.html", "_data/hub_copy.json",
+    PAGES = ("about.md", "index.md", "guides.md", "_layouts/home.html", "_data/hub_copy.json",
              "_includes/method-sentence.html")
 
     @staticmethod

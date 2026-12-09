@@ -57,10 +57,19 @@ layout: default
   (_includes/related-reviews.html), titled with the post's own title. Loop
   variables are hg_-prefixed: Liquid assigns are global, and the list below
   uses `post`. test_pipeline.py::TestHomeGuides checks the data.
+
+  All of the list is in the markup. The CSS decides what shows: from 640px up
+  the first 8 fill two complete rows of four (the rest sit on /guides/, which
+  "See all guides" opens); below 640px every card sits in one swipe strip.
+  The same loop is in guides.md, which shows every guide in an even grid.
 {%- endcomment -%}
 <section class="guides" aria-labelledby="guides-heading">
   <div class="wrap">
-  <h2 id="guides-heading" class="related-heading">Start with a buying guide</h2>
+  <div class="guides-head">
+    <h2 id="guides-heading" class="related-heading">Start with a buying guide</h2>
+    <a class="guides-all" href="{{ site.baseurl }}/guides/">See all guides</a>
+  </div>
+  <div class="guides-scroll" role="region" aria-labelledby="guides-heading" tabindex="0">
   <ul class="related-list">
     {%- for hg_slug in site.data.home_guides.slugs -%}
       {%- for hg_post in site.posts -%}
@@ -85,6 +94,7 @@ layout: default
       {%- endfor -%}
     {%- endfor %}
   </ul>
+  </div>
   </div>
 </section>
 
