@@ -2,13 +2,13 @@
 layout: post
 title: "Best Grain-Free Cat Food"
 date: 2026-04-07
-last_modified_at: 2026-11-30
+last_modified_at: 2026-12-11
 categories: [food]
 redirect_from:
   - /cat-food/best-grain-free-cat-food/
 species: cat
 tags: [grain free cat food]
-description: "Four grain-free cat foods compared by protein source, recipe and dated Amazon rating, plus what a Tufts veterinary nutritionist says about grain allergies."
+description: "Four grain-free cat foods compared by protein source, recipe and dated Amazon rating, which ones contain chicken, and what a Tufts veterinary nutritionist says about grain allergies."
 image: "https://images-na.ssl-images-amazon.com/images/P/B002UT92EY.01.LZZZZZZZ.jpg"
 affiliate_url: "https://www.amazon.com/dp/B002UT92EY?tag=happypetdc-20"
 product_short: "Blue Buffalo Wilderness Grain-Free Cat Food"
@@ -19,6 +19,8 @@ faq:
     a: "This guide compares four grain-free dry cat foods. On Amazon, Blue Buffalo Wilderness and Taste of the Wild Rocky Mountain are both rated 4.7/5, Merrick Purrfect Bistro 4.5/5 and Wellness CORE 4.4/5 (as of Oct 28, 2026). Ratings show how buyers scored each food, not how many were sold. Our pick is Blue Buffalo Wilderness."
   - q: "Is grain-free cat food better for cats?"
     a: "Beef, fish and chicken are the most commonly reported food allergens in cats, according to a 2016 veterinary review. A Tufts veterinary nutritionist writes that food allergies in pets are uncommon and allergies to grains are even rarer. The same nutritionist calls 'grain-free' a marketing concept and says there is no reliable evidence that feeding grains to dogs or cats is harmful. Your vet can confirm whether grains are the problem."
+  - q: "Which grain-free cat food here suits a cat that can't have chicken?"
+    a: "Start with Taste of the Wild Rocky Mountain, a roasted venison and smoke-flavored salmon recipe, and read its full ingredient list before you buy. Blue Buffalo Wilderness is a chicken recipe, Wellness CORE lists deboned chicken and chicken meal near the top, and Merrick's Amazon listing gives chicken as the flavor. Fish is also one of the most commonly reported food allergens in cats, so ask your vet which proteins to avoid."
   - q: "What should I look for on a grain-free cat food label?"
     a: "In our checklist, look for a named animal protein, such as deboned chicken, as the first ingredient, and an AAFCO statement that the food is complete and balanced for your cat's life stage. Taurine deficiency can cause heart disease in cats, so ask your vet if you are unsure a food supplies enough."
   - q: "How do I switch my cat to a grain-free food?"
@@ -39,7 +41,16 @@ Here are four grain-free dry cat foods worth comparing, and the one we'd start w
 - **Best for a meat-first ingredient list: Wellness CORE.** Deboned turkey, deboned chicken, turkey meal and chicken meal lead the list, and Wellness gives a crude protein minimum of 45% on its product page. It has the lowest rating of the four, 4.4/5 (as of Oct 28, 2026).
 - **Best if you want omega-3 and omega-6 on the label: Merrick Purrfect Bistro.** Rated 4.5/5 (as of Oct 28, 2026). The Amazon listing says chicken flavor but names salmon as the first ingredient, so read the bag you get.
 
-If your vet wants chicken out of the bowl, note that Blue Buffalo Wilderness and Wellness CORE both list chicken, and Merrick's Amazon listing gives chicken as the flavor. Read the full ingredient list on Taste of the Wild before you buy it.
+## Grain-Free and Chicken-Free
+
+If your vet wants chicken out of the bowl as well as grains, this list gets short fast. Chicken is one of the most commonly reported food allergens in cats, along with beef and fish, according to a 2016 veterinary review. Here's where each pick stands:
+
+- **Blue Buffalo Wilderness:** a chicken recipe, so it's out.
+- **Wellness CORE:** deboned chicken and chicken meal are among its first four ingredients, so it's out.
+- **Merrick Purrfect Bistro:** the Amazon listing names salmon first but gives chicken as the flavor, so we'd skip it for a cat avoiding chicken.
+- **Taste of the Wild Rocky Mountain:** built on roasted venison and smoke-flavored salmon. This is the one we'd look at first. Read its full ingredient list before you buy, because we haven't confirmed it is free of chicken, and remember that salmon is a fish.
+
+Your vet can tell you which proteins your cat needs to avoid.
 
 ### Featured Pick: Blue Buffalo Wilderness Grain-Free Dry Cat Food, Chicken, 12 lb
 
