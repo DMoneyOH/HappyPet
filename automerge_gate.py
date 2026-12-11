@@ -56,6 +56,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 import unicodedata
 from collections import Counter
 from pathlib import PurePosixPath
@@ -635,6 +636,24 @@ def merge_args(repo: str, number: int, head_sha: str) -> list:
             "--match-head-commit", head_sha]
 
 
+MERGE_RACE_READS = 3           # reads of the PR after a refused merge
+MERGE_RACE_WAIT = 4            # seconds between those reads
+
+
+def merged_by_another(repo: str, number: int) -> bool:
+    """True when the PR reads as merged within MERGE_RACE_READS reads, MERGE_RACE_WAIT
+    seconds apart. Called only after our own merge call was refused: the Stage 1 routine
+    merges its own PR (SKILL.md step 9) and can win the race, and GitHub then answers
+    "Merge already in progress" (run 48553462411, PR #269). The caller re-raises when
+    this is False, so a real refusal (moved head, 502, permissions) stays an error."""
+    for attempt in range(MERGE_RACE_READS):
+        if attempt:
+            time.sleep(MERGE_RACE_WAIT)
+        if gh_json("api", f"repos/{repo}/pulls/{number}").get("merged") is True:
+            return True
+    return False
+
+
 def publish_args(repo: str) -> list:
     return ["workflow", "run", "publish.yml", "--repo", repo, "--ref", BASE_BRANCH]
 
@@ -702,7 +721,13 @@ def act(repo: str, number: int, head_sha: str, v: Verdict, dry_run: bool) -> int
         summary(f"PR #{number}: WOULD MERGE (publish dispatch: {v.publish}) -- dry run")
         return 0
 
-    gh(*merge_args(repo, number, head_sha))
+    try:
+        gh(*merge_args(repo, number, head_sha))
+    except subprocess.CalledProcessError:
+        if not merged_by_another(repo, number):
+            raise
+        summary(f"PR #{number}: merge call refused but the PR is merged -- "
+                "another merger won the race")
     if not gh_json("api", f"repos/{repo}/pulls/{number}").get("merged"):
         summary(f"PR #{number}: merge call returned but PR is not merged")
         return 1
