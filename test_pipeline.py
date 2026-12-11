@@ -4132,13 +4132,29 @@ class TestStage1CliBuyerFeedback(unittest.TestCase):
                             .read_text(encoding="utf-8"))
         self.assertEqual(queued["description"], text)
 
-    def test_stage_reads_pindesc_txt_beside_the_body_when_no_flag_is_given(self):
-        (self.dir / "pindesc.txt").write_text("A $7.46 chew for sore gums.", encoding="utf-8")
+    def test_stage_ignores_a_pindesc_txt_no_flag_names(self):
+        """A pindesc.txt left in LOOP/ by an earlier topic must not be published
+        silently: stage reads a file only when --pin-desc-file names it."""
+        (self.dir / "pindesc.txt").write_text("A stale line from another topic.",
+                                              encoding="utf-8")
         code, _, err = self._run({"best-x": self.PRODUCT}, "stage", "--slug", "best-x",
                                  "--body", "{dir}/body.md", body=GOOD_ARTICLE)
         self.assertEqual(code, 0, err)
         draft = next((self.dir / "_posts").glob("*.md")).read_text(encoding="utf-8")
-        self.assertIn('description: "A $7.46 chew for sore gums."', draft)
+        self.assertNotIn("stale line", draft)
+        self.assertIn("our picks and buying guide", draft)
+
+    def test_stage_with_a_missing_or_empty_pin_description_file_exits_2(self):
+        (self.dir / "empty.txt").write_text(" \n", encoding="utf-8")
+        for name, word in (("nope.txt", "does not exist"), ("empty.txt", "is empty")):
+            with self.subTest(name=name):
+                code, _, err = self._run({"best-x": self.PRODUCT}, "stage", "--slug", "best-x",
+                                         "--body", "{dir}/body.md", "--pin-desc-file",
+                                         "{dir}/" + name, body=GOOD_ARTICLE)
+                self.assertEqual(code, 2)
+                self.assertIn(word, err)
+                self.assertNotIn("Traceback", err)
+                self.assertEqual(list((self.dir / "_posts").glob("*.md")), [])
 
     def test_an_explicit_pin_description_wins_over_the_file(self):
         (self.dir / "pindesc.txt").write_text("From the file.", encoding="utf-8")
@@ -4164,6 +4180,58 @@ class TestStage1CliBuyerFeedback(unittest.TestCase):
                                  body=GOOD_ARTICLE + "\n\nIt costs .46 (as of Oct 11, 2026).")
         self.assertEqual(code, 3)
         self.assertIn("dollar", err)
+
+    def _gate_all(self, body=None, pin=None):
+        if pin is not None:
+            (self.dir / "pindesc.txt").write_text(pin, encoding="utf-8")
+        code, out, _ = self._run({"best-x": self.PRODUCT}, "gate", "--slug", "best-x",
+                                 "--body", "{dir}/body.md", "--scorecard", "{dir}/card.json",
+                                 body=body or GOOD_ARTICLE)
+        self.assertEqual(code, 0)
+        return json.loads(out)
+
+    def test_gate_flags_a_body_that_lost_a_dollar_amount_for_the_rewrite_pass(self):
+        """At gate, so the routine rewrites it; before this it passed gate and held at stage."""
+        result = self._gate_all(body=GOOD_ARTICLE + "\n\nIt costs .46 (as of Oct 11, 2026).")
+        self.assertFalse(result["passed"])
+        self.assertTrue(any(f.startswith("dollar_damage_in_body") for f in result["flags"]),
+                        result["flags"])
+
+    def test_gate_and_stage_catch_a_price_that_lost_only_its_first_digit(self):
+        """"$12.99" -> "2.99": no bare fraction, but the body states $12.99."""
+        body = GOOD_ARTICLE + "\n\nIt costs $12.99 (as of Oct 11, 2026)."
+        pin = "A sturdy chew for 2.99 less than the big brands."
+        result = self._gate_all(body=body, pin=pin)
+        self.assertTrue(any(f.startswith("pin_desc:") and "tail of $12.99" in f
+                            for f in result["flags"]), result["flags"])
+        code, _, err = self._stage(self.PRODUCT, pin=pin, extra="It costs $12.99 (as of Oct 11, 2026).")
+        self.assertEqual(code, 3)
+        self.assertIn("tail of $12.99", err)
+        # the same text with the price intact stages
+        code, _, err = self._stage(self.PRODUCT, pin="A sturdy chew from $12.99.",
+                                   extra="It costs $12.99 (as of Oct 11, 2026).")
+        self.assertEqual(code, 0, err)
+
+    def test_the_product_records_price_counts_as_a_known_price(self):
+        product = dict(self.PRODUCT, price="129.99")
+        code, _, err = self._run({"best-x": product}, "stage", "--slug", "best-x",
+                                 "--body", "{dir}/body.md", "--pin-desc", "A chew, 29.99 only.",
+                                 body=GOOD_ARTICLE)
+        self.assertEqual(code, 3)
+        self.assertIn("tail of $129.99", err)
+
+    def test_stage_and_gate_hold_a_pin_description_with_a_gap_where_a_word_was(self):
+        """"for $7 to save" -> "for  to save": the one-line description keeps the gap."""
+        pin = "A soft chew for  to save your shoes."
+        self.assertTrue(any("double space" in f for f in
+                            self._gate_all(pin=pin)["flags"]))
+        code, _, err = self._stage(self.PRODUCT, pin=pin)
+        self.assertEqual(code, 3)
+        self.assertIn("double space", err)
+
+    def test_stage_passes_the_measures_that_look_like_cents(self):
+        code, _, err = self._stage(self.PRODUCT, pin="A .75 inch gap, a .25% fee and a .25 mg dose.")
+        self.assertEqual(code, 0, err)
 
     def test_the_routine_never_puts_a_price_through_a_shell(self):
         skill = (REPO / ".claude" / "skills" / "happypet-stage1" / "SKILL.md").read_text(
@@ -4201,6 +4269,8 @@ class TestDollarDamageDetector(unittest.TestCase):
         "line one\n.46 on the next line",
         "'.46 a day'",
         "a .46 chew and a .99 ball",
+        # flagged on purpose: a bare fraction with no listed unit after it
+        "a .25 gap", "a .75 in the sale", "only .25.", "a .25 mgs dose",
     ]
     FINE = [
         "costs $7.46 (as of Oct 11, 2026)",
@@ -4209,6 +4279,10 @@ class TestDollarDamageDetector(unittest.TestCase):
         "version 1.46 of the app", "about 1,000.46 steps", "wait... 46 reviews",
         "Dr. Elsey's", "see page.46", "a .5 mm tip", "it is 100.00% cotton",
         "https://example.com/a.46/b", "5.5.46",
+        # allowed on purpose: a bare fraction followed by a listed unit is a measure
+        "a .75 inch gap", "a .25% fee", "a .25 mg dose", "a .75 inches gap", "a .25mm tip",
+        "a .25 oz sample", "a .50 lb weight", "a .50 ft run", "a .25 g pinch", "a .25 kg bag",
+        "a .25 ml dose", "a .25 mcg dose", "a .25 cm gap", "a .25 lbs bag",
     ]
 
     def setUp(self):
@@ -4225,15 +4299,52 @@ class TestDollarDamageDetector(unittest.TestCase):
             with self.subTest(s=s):
                 self.assertEqual(self.gp.find_dollar_damage(s), [], s)
 
+    def test_a_known_price_catches_a_price_that_lost_its_first_digits(self):
+        known = self.gp.known_prices("It costs $12.99 and $1,299.50.", {"price": "21.99"})
+        self.assertEqual(known, ("12.99", "1299.50", "21.99"))
+        for text in ("only 2.99 today", "about 299.50 now", "just 1.99 today"):
+            with self.subTest(text=text):
+                self.assertTrue(self.gp.find_dollar_damage(text, known), text)
+        for text in ("only $12.99 today", "a 4.65 pound bag", "12.99 itself, no dollar sign",
+                     "21.99 and 99.50"):
+            with self.subTest(text=text):
+                # 99.50 is a tail of 1299.50 only if the char before is a digit: it is,
+                # so that one IS flagged; every other line here must stay clean
+                if text == "21.99 and 99.50":
+                    self.assertEqual(len(self.gp.find_dollar_damage(text, known)), 1)
+                else:
+                    self.assertEqual(self.gp.find_dollar_damage(text, known), [], text)
+
+    def test_body_rule_flags_carries_it(self):
+        flags = self.gp.body_rule_flags({}, "It costs .46 today.")
+        self.assertTrue(any(f.startswith("dollar_damage_in_body") for f in flags), flags)
+        self.assertFalse(any("dollar" in f for f in
+                             self.gp.body_rule_flags({}, "It costs $7.46 today.")))
+
+    def test_error_text_describes_the_shape_it_found(self):
+        problems = self.gp.find_pin_desc_problems("A chew and .46 off.")
+        self.assertEqual(len(problems), 1)
+        self.assertIn("bare cents '.46'", problems[0])
+        self.assertNotIn("shell", problems[0])
+
     def test_pin_description_check_carries_it(self):
         self.assertTrue(self.gp.find_pin_desc_problems("A chew and .46 off."))
         self.assertEqual(self.gp.find_pin_desc_problems("A chew and $7.46 off."), [])
 
+    # A post that must keep a bare fraction on purpose (a measure in a unit that
+    # _MEASURE_UNITS does not list, say): {"2026-12-10-slug.md": [".25"]}. Prefer adding
+    # the unit to _MEASURE_UNITS. Empty on purpose: a hit is damage until shown otherwise.
+    CORPUS_EXEMPT = {}
+
     def test_no_published_post_lost_a_dollar_amount(self):
-        """The corpus check: no front matter or body in _posts carries the shape."""
+        """The corpus check: no front matter or body in _posts carries the shape. A
+        failure here is a real bare fraction: fix the post, or list it in CORPUS_EXEMPT
+        on purpose. Measures with a listed unit (".75 inch", ".25%") never reach it."""
         hits = [f"{p.name}: {h}" for p in sorted((REPO / "_posts").glob("*.md"))
-                for h in self.gp.find_dollar_damage(p.read_text(encoding="utf-8"))]
-        self.assertEqual(hits, [])
+                for h in self.gp.find_dollar_damage(p.read_text(encoding="utf-8"))
+                if not any(frag in h for frag in self.CORPUS_EXEMPT.get(p.name, ()))]
+        self.assertEqual(hits, [], "a bare cents fragment in a published post: fix it or "
+                                   "list it in CORPUS_EXEMPT on purpose")
 
 
 class TestCustomerSummaryLoader(unittest.TestCase):

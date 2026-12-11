@@ -45,7 +45,9 @@ step. Never call OpenRouter or any external model. Run from the repo root with
    If `MAX_ATTEMPTS` is hit without a pass → **hold**: do not stage; report the best
    scorecard and the blocking flags. (Phase 1: this is a data point, not a failure.)
 6. **Stage:** `python stage1_cli.py stage --slug <slug> --body LOOP/body.md --pin-desc-file LOOP/pindesc.txt`
-   (the description is read from the file, so no price passes through a shell).
+   (the description is read from the file, so no price passes through a shell; stage
+   reads no file unless `--pin-desc-file` names it, so a stale `LOOP/pindesc.txt` is never
+   picked up).
    A non-zero exit means the content contract failed — treat as a hold.
 7. **PR:** create a branch, `git add _posts/ _pin_queue/ assets/images/pins/`, commit,
    push, and open a PR titled `stage1: <title>`. In the PR body include: attempts
