@@ -12506,10 +12506,13 @@ class TestAutomergeGate(unittest.TestCase):
 
     # F3: the exact merge and dispatch commands ----------------------------------------
 
-    def run_process(self, merge_error=None, merged_reads=None, **over):
+    def run_process(self, merge_error=None, merged_reads=None, reread_error=None,
+                    reads=None, **over):
         """Run process() end to end against a fake gh; return (rc, gh calls made).
-        `merge_error` makes the merge call raise it. `merged_reads` is the sequence of
-        PR dicts the reads after the first one return (default: merged)."""
+        `merge_error` makes the merge call raise it. `merged_reads` is the
+        sequence of PR dicts the reads after the first one return (default: merged).
+        `reread_error` makes every PR read after the first raise it; `reads` collects the
+        read URLs."""
         kw = self.good()
         kw.update(over)
         calls = []
@@ -12517,11 +12520,15 @@ class TestAutomergeGate(unittest.TestCase):
         later = list(merged_reads) if merged_reads is not None else []
 
         def fake_json(*args):
+            if reads is not None:
+                reads.append(args[1])
             if args[1].endswith("/issues/117"):
                 return kw["issue"]
             if pulls:
                 return pulls.pop(0)
-            return later.pop(0) if later else {"merged": True}
+            if reread_error is not None:
+                raise reread_error
+            return later.pop(0) if later else {"merged": True, "head": {"sha": self.SHA}}
 
         def fake_gh(*a):
             calls.append(list(a))
@@ -12577,12 +12584,15 @@ class TestAutomergeGate(unittest.TestCase):
         self.assertEqual([c[:2] for c in calls], [["pr", "merge"], ["workflow", "run"]],
                          "publish is still dispatched: a second run finds no draft and exits")
 
+    def read_of(self, merged, sha=None):
+        return {"merged": merged, "head": {"sha": sha or self.SHA}}
+
     def test_a_lost_merge_waits_for_the_other_merge_to_land(self):
         rc, _ = self.run_process(merge_error=self.merge_failure(),
-                                 merged_reads=[{"merged": False}, {"merged": False},
-                                               {"merged": True}])
+                                 merged_reads=[self.read_of(False), self.read_of(False),
+                                               self.read_of(True)])
         self.assertEqual(rc, 0)
-        self.assertEqual(len(self.sleeps), 2)
+        self.assertEqual(self.sleeps, [4, 4], "the wait is 4 seconds, twice for three reads")
 
     def test_a_merge_that_fails_and_never_lands_is_still_a_gate_error(self):
         """The inverse: --match-head-commit refusing a moved head, a 502, a permission
@@ -12593,10 +12603,43 @@ class TestAutomergeGate(unittest.TestCase):
             with self.subTest(stderr=stderr):
                 rc, calls = self.run_process(
                     merge_error=self.merge_failure(stderr),
-                    merged_reads=[{"merged": False}] * 10)
+                    merged_reads=[self.read_of(False)] * 10)
+                self.assertIsInstance(rc, sp.CalledProcessError)
+                self.assertEqual(rc.stderr, stderr, "the ORIGINAL merge error is raised")
+                self.assertEqual([c[:2] for c in calls], [["pr", "merge"]])
+                self.assertEqual(self.sleeps, [4, 4])
+
+    def test_a_pr_merged_at_a_different_head_is_not_a_won_race(self):
+        """Merged, but not the commit CI tested: the original error stands, no publish."""
+        import subprocess as sp
+        for head in ("e" * 40, None):
+            with self.subTest(head=head):
+                read = self.read_of(True, "e" * 40)
+                if head is None:
+                    read = {"merged": True}
+                rc, calls = self.run_process(merge_error=self.merge_failure(),
+                                             merged_reads=[read])
                 self.assertIsInstance(rc, sp.CalledProcessError)
                 self.assertEqual([c[:2] for c in calls], [["pr", "merge"]])
-                self.assertEqual(len(self.sleeps), self.g.MERGE_RACE_READS - 1)
+
+    def test_a_failed_re_read_keeps_the_original_merge_error(self):
+        """The re-read itself fails (502, bad JSON, gh missing): the merge refusal is
+        what reaches the summary, not the read's error."""
+        import subprocess as sp
+        orig = self.merge_failure()
+        for exc in (sp.CalledProcessError(1, ["gh", "api", "x"], stderr="HTTP 502"),
+                    ValueError("bad json"), FileNotFoundError("gh")):
+            with self.subTest(type(exc).__name__):
+                rc, calls = self.run_process(merge_error=orig, reread_error=exc)
+                self.assertIs(rc, orig)
+                self.assertEqual([c[:2] for c in calls], [["pr", "merge"]])
+
+    def test_a_lost_race_makes_exactly_one_read_after_the_merge_call(self):
+        """The read that proved the race is the only one: no second read after a True."""
+        reads = []
+        self.run_process(merge_error=self.merge_failure(), reads=reads)
+        self.assertEqual(sum(1 for r in reads if r.endswith("/pulls/117")), 2,
+                         "one read to evaluate the PR, one after the refused merge")
 
     def test_a_lost_merge_on_a_products_only_pr_dispatches_nothing(self):
         rc, calls = self.run_process(files=[{"filename": "products.json", "status": "modified"}],
