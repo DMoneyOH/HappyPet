@@ -5,7 +5,7 @@ date: 2026-12-10
 categories: [toys]
 species: dog
 tags: [puppy teething toys]
-description: "Soft rubber for sore puppy gums, freezable for relief, and .46 to save your shoes from the teething stage."
+description: "Soft rubber chews for teething puppies, a hollow toy you can stuff and freeze, and a low-cost way to save your shoes."
 affiliate_url: "https://www.amazon.com/dp/B09X5ZS1KF?tag=happypetdc-20"
 product_short: "KONG Puppy"
 image: "https://m.media-amazon.com/images/I/61WWJddZKBL._AC_SL1500_.jpg"

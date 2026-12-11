@@ -123,12 +123,13 @@ def cmd_gate(args) -> int:
     # The Pinterest description the routine wrote beside the body
     # (LOOP/pindesc.txt), judged as stage judges it, so the rewrite pass can
     # fix it here instead of hitting the stage hold.
-    pin_path = Path(args.pin_desc_file) if args.pin_desc_file else \
-        Path(args.body).with_name("pindesc.txt")
+    pin_path = _pin_desc_path(args, implicit=True)
     if pin_path.is_file():
         pin_desc = gp.clean_pin_desc(_read(pin_path),
                                      (product or {}).get("species", "dog"))
-        for problem in gp.find_pin_desc_problems(pin_desc, sources):
+        known = gp.known_prices(scrubbed, product)
+        for problem in gp.find_pin_desc_problems(pin_desc, sources, known,
+                                                  check_gaps=True):
             passed = False
             flags.append(f"pin_desc: {problem}")
     print(json.dumps({"passed": passed, "flags": flags, "scrubbed_body": scrubbed}))
@@ -152,12 +153,34 @@ def cmd_rewrite_prompt(args) -> int:
     return 0
 
 
+def _pin_desc_path(args, implicit: bool):
+    """The one place a pin-description file is resolved: --pin-desc-file when given,
+    else pindesc.txt beside --body when `implicit`, else None. gate is implicit (it judges
+    what the routine wrote). stage is not: a stale pindesc.txt left in LOOP/ by an earlier
+    topic must never be published silently, so stage reads a file only when a flag names it."""
+    if args.pin_desc_file:
+        return Path(args.pin_desc_file)
+    return Path(args.body).with_name("pindesc.txt") if implicit else None
+
+
 def cmd_stage(args) -> int:
     body = gp.scrub_typography(_read(args.body))
     product, err = _product_for(args.slug, required=True)
     if err:
         return err
-    pin_desc = gp.clean_pin_desc(args.pin_desc or f"{product['title']} - our picks and buying guide.",
+    pin_path = _pin_desc_path(args, implicit=False)
+    if pin_path is None:
+        pin_text = args.pin_desc
+    elif pin_path.is_file():
+        # Read from the file, never through a shell: "$7.46" stays "$7.46".
+        pin_text = _read(pin_path).strip()
+        if not pin_text:
+            print(f"ERROR: --pin-desc-file {pin_path} is empty", file=sys.stderr)
+            return 2
+    else:
+        print(f"ERROR: --pin-desc-file {pin_path} does not exist", file=sys.stderr)
+        return 2
+    pin_desc = gp.clean_pin_desc(pin_text or f"{product['title']} - our picks and buying guide.",
                                  product.get("species", "dog"))
     sources = gp.feedback_sources(product)
     try:
@@ -170,7 +193,8 @@ def cmd_stage(args) -> int:
             sources=sources)
         # The pin description becomes the published `description` and the
         # Pinterest text: no buyer feedback, no first person singular.
-        gp.assert_pin_desc_clean("pin_desc", pin_desc, args.slug, sources)
+        gp.assert_pin_desc_clean("pin_desc", pin_desc, args.slug, sources,
+                                 gp.known_prices(body, product), check_gaps=True)
     except gp.GenerationStageError as e:
         print(f"ERROR: content contract failed: {e}", file=sys.stderr)
         return 3
@@ -218,6 +242,9 @@ def build_parser() -> argparse.ArgumentParser:
     st = sub.add_parser("stage")
     st.add_argument("--slug", required=True); st.add_argument("--body", required=True)
     st.add_argument("--pin-desc", dest="pin_desc", default="")
+    st.add_argument("--pin-desc-file", dest="pin_desc_file", default="",
+                    help="file holding the Pinterest description (wins over --pin-desc; "
+                         "stage reads no file unless this names one)")
     st.set_defaults(func=cmd_stage)
     return p
 

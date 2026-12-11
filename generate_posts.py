@@ -582,21 +582,82 @@ def find_crowd_claims_for(text: str, sources: FeedbackSources = None,
     return find_crowd_claims(text, sources.names, allow_block)
 
 
-def find_pin_desc_problems(pin_desc: str, sources: FeedbackSources = None) -> list:
+# A shell reads "$7" in a double-quoted string as positional parameter 7, which is
+# empty, so "$7.46" arrives as ".46" (2026-12-10: the puppy teething toys description
+# shipped "and .46 to save your shoes"). The shapes the damage leaves, and what reads each:
+#   "$7.46"  -> ".46"   a bare two-digit fraction (_DOLLAR_DAMAGE_RE), in any text
+#   "$12.99" -> "2.99"  a bare price that is the tail of a "$" price the body or the
+#                       product record states (find_dollar_damage, known_prices)
+#   "$7"     -> ""      a doubled space where the word was (find_pin_desc_problems,
+#                       the one-line description only; a body may hold two spaces on purpose)
+# Not caught: a "$N" at the very edge of the text, or a whole-dollar price with no
+# tail to compare ("$50" -> "0"). Those are why stage1_cli reads the description from a
+# file and the routine writes its files without a shell (SKILL.md steps 2 and 6).
+#
+# A bare fraction followed by a unit is a measure, not a price, and is allowed:
+# ".75 inch", ".25%", ".25 mg". Anything else with a bare two-digit fraction is flagged
+# on purpose: ".46 to save", ".99.", "(.99)". A measure in a unit not listed here is
+# flagged too: add the unit to _MEASURE_UNITS (with a test) when a real post needs it.
+_MEASURE_UNITS = r"(?:mm|cm|mg|mcg|kg|g|oz|lbs?|ml|inch|inches|ft)"
+_DOLLAR_DAMAGE_RE = re.compile(
+    r"(?<![\w$.,])\.\d{2}(?!\w)(?!%|\s*" + _MEASURE_UNITS + r"\b)")
+_BARE_PRICE_RE = re.compile(r"(?<![\w$.,])(\d+\.\d{2})(?![\w])")
+_DOLLAR_PRICE_RE = re.compile(r"\$(\d[\d,]*(?:\.\d{2})?)")
+
+
+def known_prices(body: str = "", product: dict = None) -> tuple:
+    """Every price the body states with a "$" plus the product record's own price, as
+    digit strings with commas removed ("12.99")."""
+    found = {m.group(1).replace(",", "") for m in _DOLLAR_PRICE_RE.finditer(body or "")}
+    price = (product or {}).get("price")
+    if isinstance(price, (str, int, float)) and not isinstance(price, bool):
+        found.add(str(price).replace(",", "").strip())
+    found.discard("")
+    return tuple(sorted(found))
+
+
+def find_dollar_damage(text: str, known: tuple = ()) -> list:
+    """Dollar-amount damage in `text`: bare cents fragments (".46") and, when `known`
+    prices are given, a bare price that is the tail of one of them ("2.99" for $12.99).
+    Each item names what was found. Empty list = none found."""
+    found = [f"bare cents {m.group(0)!r}, a price missing its $N prefix"
+             for m in _DOLLAR_DAMAGE_RE.finditer(text or "")]
+    for m in _BARE_PRICE_RE.finditer(text or ""):
+        token = m.group(1)
+        for price in known:
+            if price != token and price.endswith(token) and price[-len(token) - 1].isdigit():
+                found.append(f"{token!r} reads as the tail of ${price}")
+                break
+    return found
+
+
+def find_pin_desc_problems(pin_desc: str, sources: FeedbackSources = None,
+                           known: tuple = (), check_gaps: bool = False) -> list:
     """Everything that keeps a pin description from publishing. Empty list =
     clean. The pin description is also the front matter `description` and
     the Pinterest text, so it carries no summary block and no buyer feedback
-    of any kind. The one check used by main(), front_matter() and
-    stage1_cli's gate and stage."""
-    return ([f"firsthand claim {c!r}" for c in find_firsthand_claims(pin_desc)]
-            + [f"first person singular {s!r}" for s in find_first_person_singular(pin_desc)]
-            + [f"buyer feedback {c}" for c in find_crowd_claims_for(pin_desc, sources)])
+    of any kind, and no dollar amount damaged on its way in (find_dollar_damage;
+    `known` are the prices the body and product record state, from
+    known_prices). `check_gaps` also reads a double space as a removed word (a "$7" the
+    shell ate): the Stage 1 CLI turns it on, where a flag goes back to the routine's
+    rewrite pass; main() and front_matter() leave it off, because there a cosmetic double
+    space in model output would hold a post with no rewrite. The one check used by main(),
+    front_matter() and stage1_cli's gate and stage."""
+    problems = ([f"firsthand claim {c!r}" for c in find_firsthand_claims(pin_desc)]
+                + [f"first person singular {s!r}" for s in find_first_person_singular(pin_desc)]
+                + [f"buyer feedback {c}" for c in find_crowd_claims_for(pin_desc, sources)]
+                + [f"dollar amount damaged: {d}" for d in find_dollar_damage(pin_desc, known)])
+    if check_gaps and "  " in pin_desc.strip():
+        problems.append("dollar amount damaged?: a double space where a word, "
+                        "maybe a $N amount, was removed")
+    return problems
 
 
 def assert_pin_desc_clean(stage: str, pin_desc: str, slug: str,
-                          sources: FeedbackSources = None) -> None:
+                          sources: FeedbackSources = None, known: tuple = (),
+                          check_gaps: bool = False) -> None:
     """Hold a post whose pin description fails find_pin_desc_problems."""
-    problems = find_pin_desc_problems(pin_desc, sources)
+    problems = find_pin_desc_problems(pin_desc, sources, known, check_gaps)
     if problems:
         raise GenerationStageError(f"[{stage}] {slug}: pin description: {problems}")
 
@@ -1738,6 +1799,10 @@ def validate_output(stage: str, content: str, slug: str, affiliate_url: str = ""
     Any crowd, opinion or popularity term fails both gates: the writer states
     no buyer feedback, and stage_article adds the summary block after these
     gates. `sources` only supplies the product names read as names.
+
+    A bare cents fragment (".46") fails both gates: it is what is left of a
+    "$7.46" whose "$7" a shell expanded to nothing (find_dollar_damage). Measures
+    like ".75 inch" and ".25%" pass.
     """
     MIN_WORD_COUNT   = 700
     MIN_CHARS        = 2000
@@ -1761,6 +1826,10 @@ def validate_output(stage: str, content: str, slug: str, affiliate_url: str = ""
             f"[{stage}] {slug}: first person singular (I, me, my) in the site's "
             f"voice: {singular}")
     assert_no_crowd_claims(stage, content, slug, sources)
+    damage = find_dollar_damage(content)
+    if damage:
+        raise GenerationStageError(
+            f"[{stage}] {slug}: dollar amount damaged in the body: {damage}")
     assert_no_unbacked_affiliate_links(stage, content, slug, affiliate_url)
     # Affiliate link required only at Gate 2 (post-review); rewrite has a chance to inject it first
     if stage == "review":
@@ -1824,7 +1893,8 @@ def reviewer_buyer_feedback_flags(scorecard: dict, content: str,
 def body_rule_flags(scorecard: dict, content: str, sources: FeedbackSources = None) -> list:
     """Every hard rule both scorecard gates read off the actual body rather
     than off the reviewer's word: a real em dash, first person singular, a
-    quote attributed to a named individual, a crowd or popularity term, and
+    quote attributed to a named individual, a crowd or popularity term, a
+    dollar amount damaged to a bare cents fragment, and
     the reviewer's structured buyer-feedback verdict. Empty list = clean. The
     one list evaluate_scorecard and authoritative_gate share."""
     flags = []
@@ -1833,6 +1903,7 @@ def body_rule_flags(scorecard: dict, content: str, sources: FeedbackSources = No
     flags += [f"first_person_singular_in_body={s!r}" for s in find_first_person_singular(content)]
     flags += [f"named_testimonial_in_body={q[:120]!r}" for q in find_named_testimonials(content)]
     flags += [f"buyer_feedback_in_body={c[:160]!r}" for c in find_crowd_claims_for(content, sources)]
+    flags += [f"dollar_damage_in_body: {d}" for d in find_dollar_damage(content)]
     return flags + reviewer_buyer_feedback_flags(scorecard, content, sources)
 
 
