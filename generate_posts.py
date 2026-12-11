@@ -632,28 +632,32 @@ def find_dollar_damage(text: str, known: tuple = ()) -> list:
 
 
 def find_pin_desc_problems(pin_desc: str, sources: FeedbackSources = None,
-                           known: tuple = ()) -> list:
+                           known: tuple = (), check_gaps: bool = False) -> list:
     """Everything that keeps a pin description from publishing. Empty list =
     clean. The pin description is also the front matter `description` and
     the Pinterest text, so it carries no summary block and no buyer feedback
     of any kind, and no dollar amount damaged on its way in (find_dollar_damage;
     `known` are the prices the body and product record state, from
-    known_prices; a double space is read as a removed word). The one check used by main(),
+    known_prices). `check_gaps` also reads a double space as a removed word (a "$7" the
+    shell ate): the Stage 1 CLI turns it on, where a flag goes back to the routine's
+    rewrite pass; main() and front_matter() leave it off, because there a cosmetic double
+    space in model output would hold a post with no rewrite. The one check used by main(),
     front_matter() and stage1_cli's gate and stage."""
     problems = ([f"firsthand claim {c!r}" for c in find_firsthand_claims(pin_desc)]
                 + [f"first person singular {s!r}" for s in find_first_person_singular(pin_desc)]
                 + [f"buyer feedback {c}" for c in find_crowd_claims_for(pin_desc, sources)]
                 + [f"dollar amount damaged: {d}" for d in find_dollar_damage(pin_desc, known)])
-    if "  " in pin_desc.strip():
+    if check_gaps and "  " in pin_desc.strip():
         problems.append("dollar amount damaged?: a double space where a word, "
                         "maybe a $N amount, was removed")
     return problems
 
 
 def assert_pin_desc_clean(stage: str, pin_desc: str, slug: str,
-                          sources: FeedbackSources = None, known: tuple = ()) -> None:
+                          sources: FeedbackSources = None, known: tuple = (),
+                          check_gaps: bool = False) -> None:
     """Hold a post whose pin description fails find_pin_desc_problems."""
-    problems = find_pin_desc_problems(pin_desc, sources, known)
+    problems = find_pin_desc_problems(pin_desc, sources, known, check_gaps)
     if problems:
         raise GenerationStageError(f"[{stage}] {slug}: pin description: {problems}")
 

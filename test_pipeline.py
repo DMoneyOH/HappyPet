@@ -4156,7 +4156,7 @@ class TestStage1CliBuyerFeedback(unittest.TestCase):
                 self.assertNotIn("Traceback", err)
                 self.assertEqual(list((self.dir / "_posts").glob("*.md")), [])
 
-    def test_an_explicit_pin_description_wins_over_the_file(self):
+    def test_pin_desc_flag_is_used_and_a_stale_pindesc_txt_beside_the_body_is_not(self):
         (self.dir / "pindesc.txt").write_text("From the file.", encoding="utf-8")
         code, _, err = self._stage(self.PRODUCT, pin="From the flag.")
         self.assertEqual(code, 0, err)
@@ -4237,6 +4237,8 @@ class TestStage1CliBuyerFeedback(unittest.TestCase):
         skill = (REPO / ".claude" / "skills" / "happypet-stage1" / "SKILL.md").read_text(
             encoding="utf-8")
         self.assertIn("--pin-desc-file LOOP/pindesc.txt", skill)
+        self.assertLess(skill.index("Delete\n   `LOOP/pindesc.txt` first"),
+                        skill.index("--pin-desc-file LOOP/pindesc.txt"))
         self.assertNotIn('--pin-desc "', skill)
         self.assertNotIn("$(cat", skill)
         step2 = skill[skill.index("2. **Write"):skill.index("3. **Review")]
@@ -4305,21 +4307,39 @@ class TestDollarDamageDetector(unittest.TestCase):
         for text in ("only 2.99 today", "about 299.50 now", "just 1.99 today"):
             with self.subTest(text=text):
                 self.assertTrue(self.gp.find_dollar_damage(text, known), text)
-        for text in ("only $12.99 today", "a 4.65 pound bag", "12.99 itself, no dollar sign",
-                     "21.99 and 99.50"):
+        for text in ("only $12.99 today", "a 4.65 pound bag", "12.99 itself, no dollar sign"):
             with self.subTest(text=text):
-                # 99.50 is a tail of 1299.50 only if the char before is a digit: it is,
-                # so that one IS flagged; every other line here must stay clean
-                if text == "21.99 and 99.50":
-                    self.assertEqual(len(self.gp.find_dollar_damage(text, known)), 1)
-                else:
-                    self.assertEqual(self.gp.find_dollar_damage(text, known), [], text)
+                self.assertEqual(self.gp.find_dollar_damage(text, known), [], text)
+
+    def test_a_bare_price_that_is_the_tail_of_a_known_price_is_flagged_once(self):
+        """99.50 is the tail of 1299.50 (the character before it is a digit), so it is
+        flagged; 21.99 is the product's own price and is not."""
+        known = self.gp.known_prices("It costs $12.99 and $1,299.50.", {"price": "21.99"})
+        self.assertEqual(len(self.gp.find_dollar_damage("21.99 and 99.50", known)), 1)
 
     def test_body_rule_flags_carries_it(self):
         flags = self.gp.body_rule_flags({}, "It costs .46 today.")
         self.assertTrue(any(f.startswith("dollar_damage_in_body") for f in flags), flags)
         self.assertFalse(any("dollar" in f for f in
                              self.gp.body_rule_flags({}, "It costs $7.46 today.")))
+
+    def test_a_double_space_holds_only_where_a_rewrite_can_follow(self):
+        """The gap check is opt-in. The scheduled generator (main(), via
+        assert_pin_desc_clean) and front_matter() must not hold a post on a cosmetic
+        double space, because nothing there would rewrite it."""
+        pin = "A soft chew  for sore gums."
+        self.assertEqual(self.gp.find_pin_desc_problems(pin), [])
+        self.assertTrue(self.gp.find_pin_desc_problems(pin, check_gaps=True))
+        self.gp.assert_pin_desc_clean("pin_desc", pin, "slug")            # main()'s call
+        with self.assertRaises(self.gp.GenerationStageError):
+            self.gp.assert_pin_desc_clean("pin_desc", pin, "slug", check_gaps=True)
+        fm = self.gp.front_matter("T", "kw", "https://amzn.to/x", "slug", "cat",
+                                  "treats", pin)
+        self.assertIn(pin, fm)
+        gp_src = (REPO / "generate_posts.py").read_text(encoding="utf-8")
+        self.assertNotIn("check_gaps", gp_src[gp_src.index("def main()"):])
+        self.assertNotIn("check_gaps", gp_src[gp_src.index("def front_matter("):
+                                              gp_src.index("def persist_generated")])
 
     def test_error_text_describes_the_shape_it_found(self):
         problems = self.gp.find_pin_desc_problems("A chew and .46 off.")

@@ -128,7 +128,8 @@ def cmd_gate(args) -> int:
         pin_desc = gp.clean_pin_desc(_read(pin_path),
                                      (product or {}).get("species", "dog"))
         known = gp.known_prices(scrubbed, product)
-        for problem in gp.find_pin_desc_problems(pin_desc, sources, known):
+        for problem in gp.find_pin_desc_problems(pin_desc, sources, known,
+                                                  check_gaps=True):
             passed = False
             flags.append(f"pin_desc: {problem}")
     print(json.dumps({"passed": passed, "flags": flags, "scrubbed_body": scrubbed}))
@@ -193,7 +194,7 @@ def cmd_stage(args) -> int:
         # The pin description becomes the published `description` and the
         # Pinterest text: no buyer feedback, no first person singular.
         gp.assert_pin_desc_clean("pin_desc", pin_desc, args.slug, sources,
-                                 gp.known_prices(body, product))
+                                 gp.known_prices(body, product), check_gaps=True)
     except gp.GenerationStageError as e:
         print(f"ERROR: content contract failed: {e}", file=sys.stderr)
         return 3

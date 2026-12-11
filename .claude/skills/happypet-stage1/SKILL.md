@@ -25,7 +25,8 @@ step. Never call OpenRouter or any external model. Run from the repo root with
    `title`, `keyword`, `affiliate_url`).
 2. **Write (Opus, you):** produce the article body from `system` + `user`. Write it
    to `LOOP/body.md` (utf-8). It must satisfy the writing rules in `system`.
-   Also write a one-line Pinterest description to `LOOP/pindesc.txt`. Create both files
+   Also write a one-line Pinterest description to `LOOP/pindesc.txt`. Delete
+   `LOOP/pindesc.txt` first, so a skipped or failed write leaves no file to stage. Create both files
    with your file-write tool, never with a shell command (`echo`, `printf`, `cat <<EOF`):
    a shell reads `$7` in `$7.46` as an empty variable and the price ships as `.46`
    (the puppy teething toys post, 2026-12-10). The gate and stage both refuse a bare
@@ -46,8 +47,8 @@ step. Never call OpenRouter or any external model. Run from the repo root with
    scorecard and the blocking flags. (Phase 1: this is a data point, not a failure.)
 6. **Stage:** `python stage1_cli.py stage --slug <slug> --body LOOP/body.md --pin-desc-file LOOP/pindesc.txt`
    (the description is read from the file, so no price passes through a shell; stage
-   reads no file unless `--pin-desc-file` names it, so a stale `LOOP/pindesc.txt` is never
-   picked up).
+   reads a file only because this flag names it, and it cannot tell a stale file from a
+   fresh one, which is why step 2 deletes `LOOP/pindesc.txt` before writing it).
    A non-zero exit means the content contract failed — treat as a hold.
 7. **PR:** create a branch, `git add _posts/ _pin_queue/ assets/images/pins/`, commit,
    push, and open a PR titled `stage1: <title>`. In the PR body include: attempts
