@@ -34,6 +34,12 @@ Conditions (all required):
      _pin_queue/sent/ pass it; a test pins that): strict https URLs on the site host,
      known keys only, printable text, size cap.
 
+A merge call that GitHub refuses is not an error when the PR reads as merged at the same head
+SHA within a few seconds (the Stage 1 routine merges its own PR and can win the race; run
+48553462411): the run goes on as if the gate had merged it, and publish is still dispatched.
+If the PR never reads as merged at that head, or a re-read fails, the original merge error is
+raised and the run stays red.
+
 After a successful merge, `publish.yml` is dispatched, but only when the PR ADDED a
 _posts/DRAFT-*.md file. A merge made with GITHUB_TOKEN does not fire publish.yml's
 push trigger, and a products.json-only merge must not publish a leftover draft early.
@@ -56,6 +62,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 import unicodedata
 from collections import Counter
 from pathlib import PurePosixPath
@@ -635,6 +642,30 @@ def merge_args(repo: str, number: int, head_sha: str) -> list:
             "--match-head-commit", head_sha]
 
 
+MERGE_RACE_READS = 3           # reads of the PR after a refused merge
+MERGE_RACE_WAIT = 4            # seconds between those reads
+
+
+def merged_by_another(repo: str, number: int, head_sha: str) -> bool:
+    """True when the PR reads as merged at `head_sha` within MERGE_RACE_READS reads,
+    MERGE_RACE_WAIT seconds apart. Called only after our own merge call was refused: the
+    Stage 1 routine merges its own PR (SKILL.md step 9) and can win the race, and GitHub
+    then answers "Merge already in progress" (run 48553462411, PR #269). The head must be
+    the one CI tested: a PR merged at a different head is not the outcome this gate
+    vouched for. Any False, and any failed read, makes the caller re-raise the original
+    merge error, so a real refusal (moved head, 502, permissions) stays an error."""
+    for attempt in range(MERGE_RACE_READS):
+        if attempt:
+            time.sleep(MERGE_RACE_WAIT)
+        try:
+            pr = gh_json("api", f"repos/{repo}/pulls/{number}")
+        except (subprocess.CalledProcessError, ValueError, OSError):
+            return False
+        if isinstance(pr, dict) and pr.get("merged") is True:
+            return (pr.get("head") or {}).get("sha") == head_sha
+    return False
+
+
 def publish_args(repo: str) -> list:
     return ["workflow", "run", "publish.yml", "--repo", repo, "--ref", BASE_BRANCH]
 
@@ -702,10 +733,18 @@ def act(repo: str, number: int, head_sha: str, v: Verdict, dry_run: bool) -> int
         summary(f"PR #{number}: WOULD MERGE (publish dispatch: {v.publish}) -- dry run")
         return 0
 
-    gh(*merge_args(repo, number, head_sha))
-    if not gh_json("api", f"repos/{repo}/pulls/{number}").get("merged"):
-        summary(f"PR #{number}: merge call returned but PR is not merged")
-        return 1
+    try:
+        gh(*merge_args(repo, number, head_sha))
+    except subprocess.CalledProcessError:
+        # merged_by_another has already read the PR as merged at head_sha: no second read.
+        if not merged_by_another(repo, number, head_sha):
+            raise
+        summary(f"PR #{number}: merge call refused but the PR is merged -- "
+                "another merger won the race")
+    else:
+        if not gh_json("api", f"repos/{repo}/pulls/{number}").get("merged"):
+            summary(f"PR #{number}: merge call returned but PR is not merged")
+            return 1
     summary(f"PR #{number}: merged at {head_sha[:7]}")
     if v.publish:
         gh(*publish_args(repo))
