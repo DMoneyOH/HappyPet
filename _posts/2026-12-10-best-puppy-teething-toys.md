@@ -9,7 +9,7 @@ description: "Soft rubber chews for teething puppies, a hollow toy you can stuff
 affiliate_url: "https://www.amazon.com/dp/B09X5ZS1KF?tag=happypetdc-20"
 product_short: "KONG Puppy"
 image: "https://m.media-amazon.com/images/I/61WWJddZKBL._AC_SL1500_.jpg"
-pin_image: "https://happypetproductreviews.com/assets/images/pins/best-puppy-teething-toys.jpg?v=20261210"
+pin_image: "https://happypetproductreviews.com/assets/images/pins/best-puppy-teething-toys-v2.jpg?v=20261211"
 customer_summary: "Customers highly recommend this dog toy for its durability, noting it holds up well to chewing and keeps pets entertained for hours. Moreover, the toy is particularly suitable for puppies, especially for teething, and customers find it great for heavy chewers. Additionally, they appreciate its value for money, with one customer noting it's inexpensive to make. However, opinions about the size are mixed, with some finding it perfect for small dogs while others say it's too small."
 customer_summary_read_on: 2026-10-29
 ---
