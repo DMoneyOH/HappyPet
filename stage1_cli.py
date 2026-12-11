@@ -152,12 +152,24 @@ def cmd_rewrite_prompt(args) -> int:
     return 0
 
 
+def _stage_pin_desc(args) -> str:
+    """The Pinterest description to stage: --pin-desc-file, else --pin-desc, else the
+    pindesc.txt beside the body (what gate reads), else "". The file routes keep a
+    price like "$7.46" out of every shell: a double-quoted "$7" expands to nothing."""
+    if args.pin_desc_file:
+        return _read(args.pin_desc_file).strip()
+    if args.pin_desc:
+        return args.pin_desc
+    beside = Path(args.body).with_name("pindesc.txt")
+    return _read(str(beside)).strip() if beside.is_file() else ""
+
+
 def cmd_stage(args) -> int:
     body = gp.scrub_typography(_read(args.body))
     product, err = _product_for(args.slug, required=True)
     if err:
         return err
-    pin_desc = gp.clean_pin_desc(args.pin_desc or f"{product['title']} - our picks and buying guide.",
+    pin_desc = gp.clean_pin_desc(_stage_pin_desc(args) or f"{product['title']} - our picks and buying guide.",
                                  product.get("species", "dog"))
     sources = gp.feedback_sources(product)
     try:
@@ -218,6 +230,9 @@ def build_parser() -> argparse.ArgumentParser:
     st = sub.add_parser("stage")
     st.add_argument("--slug", required=True); st.add_argument("--body", required=True)
     st.add_argument("--pin-desc", dest="pin_desc", default="")
+    st.add_argument("--pin-desc-file", dest="pin_desc_file", default="",
+                    help="file holding the Pinterest description (wins over --pin-desc; "
+                         "default when neither is given: pindesc.txt beside --body)")
     st.set_defaults(func=cmd_stage)
     return p
 

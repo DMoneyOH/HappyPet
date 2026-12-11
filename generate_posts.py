@@ -582,6 +582,22 @@ def find_crowd_claims_for(text: str, sources: FeedbackSources = None,
     return find_crowd_claims(text, sources.names, allow_block)
 
 
+# A shell reads "$7" in a double-quoted string as positional parameter 7, which is
+# empty, so "$7.46" arrives as ".46" (2026-12-10: the puppy teething toys description
+# shipped "and .46 to save your shoes"). The tell is a bare two-digit fraction with no
+# digit, letter, "$", "." or "," in front of it. "$12.99" loses only "$1" and reads as
+# a plausible "2.99", and "$7" with no cents leaves nothing: neither has a shape this
+# can see, which is why stage1_cli reads the pin description from a file and the
+# routine never passes a price through a shell.
+_DOLLAR_DAMAGE_RE = re.compile(r"(?<![\w$.,])\.\d{2}(?!\w)")
+
+
+def find_dollar_damage(text: str) -> list:
+    """Bare cents fragments (".46") that read as a dollar amount whose "$N" prefix
+    was lost. Empty list = none found."""
+    return [m.group(0) for m in _DOLLAR_DAMAGE_RE.finditer(text or "")]
+
+
 def find_pin_desc_problems(pin_desc: str, sources: FeedbackSources = None) -> list:
     """Everything that keeps a pin description from publishing. Empty list =
     clean. The pin description is also the front matter `description` and
@@ -590,7 +606,8 @@ def find_pin_desc_problems(pin_desc: str, sources: FeedbackSources = None) -> li
     stage1_cli's gate and stage."""
     return ([f"firsthand claim {c!r}" for c in find_firsthand_claims(pin_desc)]
             + [f"first person singular {s!r}" for s in find_first_person_singular(pin_desc)]
-            + [f"buyer feedback {c}" for c in find_crowd_claims_for(pin_desc, sources)])
+            + [f"buyer feedback {c}" for c in find_crowd_claims_for(pin_desc, sources)]
+            + [f"dollar amount lost to the shell {d!r}" for d in find_dollar_damage(pin_desc)])
 
 
 def assert_pin_desc_clean(stage: str, pin_desc: str, slug: str,
@@ -1761,6 +1778,11 @@ def validate_output(stage: str, content: str, slug: str, affiliate_url: str = ""
             f"[{stage}] {slug}: first person singular (I, me, my) in the site's "
             f"voice: {singular}")
     assert_no_crowd_claims(stage, content, slug, sources)
+    damage = find_dollar_damage(content)
+    if damage:
+        raise GenerationStageError(
+            f"[{stage}] {slug}: dollar amount lost to the shell (a price missing its "
+            f"$N prefix): {damage}")
     assert_no_unbacked_affiliate_links(stage, content, slug, affiliate_url)
     # Affiliate link required only at Gate 2 (post-review); rewrite has a chance to inject it first
     if stage == "review":

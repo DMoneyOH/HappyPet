@@ -25,7 +25,11 @@ step. Never call OpenRouter or any external model. Run from the repo root with
    `title`, `keyword`, `affiliate_url`).
 2. **Write (Opus, you):** produce the article body from `system` + `user`. Write it
    to `LOOP/body.md` (utf-8). It must satisfy the writing rules in `system`.
-   Also write a one-line Pinterest description to `LOOP/pindesc.txt`.
+   Also write a one-line Pinterest description to `LOOP/pindesc.txt`. Create both files
+   with your file-write tool, never with a shell command (`echo`, `printf`, `cat <<EOF`):
+   a shell reads `$7` in `$7.46` as an empty variable and the price ships as `.46`
+   (the puppy teething toys post, 2026-12-10). The gate and stage both refuse a bare
+   `.46`-style fragment, but only a file write keeps the price intact.
 3. **Review (Sonnet subagent):**
    - `python stage1_cli.py review-prompt --slug <slug> --body LOOP/body.md > LOOP/revprompt.txt` (the slug carries the title, keyword, and the featured product's verified figures so the reviewer does not flag them as unsourced)
    - Dispatch a subagent with `model: sonnet` whose entire task is: read
@@ -40,7 +44,8 @@ step. Never call OpenRouter or any external model. Run from the repo root with
    produce the corrected body, overwrite `LOOP/body.md`, and go back to step 3.
    If `MAX_ATTEMPTS` is hit without a pass → **hold**: do not stage; report the best
    scorecard and the blocking flags. (Phase 1: this is a data point, not a failure.)
-6. **Stage:** `python stage1_cli.py stage --slug <slug> --body LOOP/body.md --pin-desc "$(cat LOOP/pindesc.txt)"`.
+6. **Stage:** `python stage1_cli.py stage --slug <slug> --body LOOP/body.md --pin-desc-file LOOP/pindesc.txt`
+   (the description is read from the file, so no price passes through a shell).
    A non-zero exit means the content contract failed — treat as a hold.
 7. **PR:** create a branch, `git add _posts/ _pin_queue/ assets/images/pins/`, commit,
    push, and open a PR titled `stage1: <title>`. In the PR body include: attempts

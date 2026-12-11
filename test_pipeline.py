@@ -4102,6 +4102,80 @@ class TestStage1CliBuyerFeedback(unittest.TestCase):
                                  "--instructions", "{dir}/flags.txt")
         self.assertIn("Given Title", out)
 
+    # ---- dollar amounts eaten by the shell (puppy teething toys, 2026-12-10) ----
+    # The routine's shell expanded "$7" in "$7.46" to nothing, so the post went out
+    # reading "and .46 to save your shoes". stage now reads the pin description from a
+    # file, so no price crosses a shell; a description that still arrives with the
+    # damage is held.
+    def _stage_file(self, text, flag="--pin-desc-file"):
+        (self.dir / "pin.txt").write_text(text, encoding="utf-8")
+        return self._run({"best-x": self.PRODUCT}, "stage", "--slug", "best-x",
+                         "--body", "{dir}/body.md", flag, "{dir}/pin.txt", body=GOOD_ARTICLE)
+
+    def test_stage_holds_a_pin_description_that_lost_a_dollar_amount(self):
+        for pin in ("Soft rubber for sore gums and .46 to save your shoes.",
+                    ".99 and a better chew.", "Only (.46) for a better chew."):
+            with self.subTest(pin=pin):
+                code, _, err = self._stage(self.PRODUCT, pin=pin)
+                self.assertEqual(code, 3)
+                self.assertIn("dollar", err)
+                self.assertEqual(list((self.dir / "_posts").glob("*.md")), [])
+                self.assertEqual(list((self.dir / "_pin_queue").glob("*.json")), [])
+
+    def test_stage_keeps_a_price_read_from_a_pin_description_file(self):
+        text = "Soft rubber for sore gums, $7.46 to save your shoes."
+        code, _, err = self._stage_file(text + "\n")
+        self.assertEqual(code, 0, err)
+        draft = next((self.dir / "_posts").glob("*.md")).read_text(encoding="utf-8")
+        self.assertIn(f'description: "{text}"', draft)
+        queued = json.loads(next((self.dir / "_pin_queue").glob("*.json"))
+                            .read_text(encoding="utf-8"))
+        self.assertEqual(queued["description"], text)
+
+    def test_stage_reads_pindesc_txt_beside_the_body_when_no_flag_is_given(self):
+        (self.dir / "pindesc.txt").write_text("A $7.46 chew for sore gums.", encoding="utf-8")
+        code, _, err = self._run({"best-x": self.PRODUCT}, "stage", "--slug", "best-x",
+                                 "--body", "{dir}/body.md", body=GOOD_ARTICLE)
+        self.assertEqual(code, 0, err)
+        draft = next((self.dir / "_posts").glob("*.md")).read_text(encoding="utf-8")
+        self.assertIn('description: "A $7.46 chew for sore gums."', draft)
+
+    def test_an_explicit_pin_description_wins_over_the_file(self):
+        (self.dir / "pindesc.txt").write_text("From the file.", encoding="utf-8")
+        code, _, err = self._stage(self.PRODUCT, pin="From the flag.")
+        self.assertEqual(code, 0, err)
+        draft = next((self.dir / "_posts").glob("*.md")).read_text(encoding="utf-8")
+        self.assertIn('description: "From the flag."', draft)
+
+    def test_gate_flags_a_pin_description_file_that_lost_a_dollar_amount(self):
+        (self.dir / "pindesc.txt").write_text("Soft rubber and .46 to save your shoes.",
+                                              encoding="utf-8")
+        code, out, _ = self._run({"best-x": self.PRODUCT}, "gate", "--slug", "best-x",
+                                 "--body", "{dir}/body.md", "--scorecard", "{dir}/card.json")
+        self.assertEqual(code, 0)
+        result = json.loads(out)
+        self.assertFalse(result["passed"])
+        self.assertTrue(any(f.startswith("pin_desc:") and "dollar" in f
+                            for f in result["flags"]), result)
+
+    def test_stage_holds_a_body_that_lost_a_dollar_amount(self):
+        code, _, err = self._run({"best-x": self.PRODUCT}, "stage", "--slug", "best-x",
+                                 "--body", "{dir}/body.md", "--pin-desc", "A chew.",
+                                 body=GOOD_ARTICLE + "\n\nIt costs .46 (as of Oct 11, 2026).")
+        self.assertEqual(code, 3)
+        self.assertIn("dollar", err)
+
+    def test_the_routine_never_puts_a_price_through_a_shell(self):
+        skill = (REPO / ".claude" / "skills" / "happypet-stage1" / "SKILL.md").read_text(
+            encoding="utf-8")
+        self.assertIn("--pin-desc-file LOOP/pindesc.txt", skill)
+        self.assertNotIn('--pin-desc "', skill)
+        self.assertNotIn("$(cat", skill)
+        step2 = skill[skill.index("2. **Write"):skill.index("3. **Review")]
+        self.assertIn("file-write tool", step2)
+        self.assertIn("echo", step2)   # named, as the thing not to use
+
+
     def test_the_routine_passes_the_slug_to_gate_and_rewrite(self):
         skill = (REPO / ".claude" / "skills" / "happypet-stage1" / "SKILL.md").read_text(
             encoding="utf-8")
@@ -4109,6 +4183,57 @@ class TestStage1CliBuyerFeedback(unittest.TestCase):
                     "stage1_cli.py rewrite-prompt --slug <slug>",
                     "stage1_cli.py review-prompt --slug <slug>"):
             self.assertIn(cmd, skill)
+
+
+class TestDollarDamageDetector(unittest.TestCase):
+    """find_dollar_damage reads the SHAPE the shell leaves behind. "$7.46" in a
+    double-quoted shell string loses "$7" (a positional parameter, empty), and
+    the text arrives as ".46". Variants are written from how the damage can
+    arrive, not from the one case that shipped."""
+
+    DAMAGED = [
+        "and .46 to save your shoes",
+        ".46 to save your shoes",
+        "for only .99.",
+        "priced at (.99) or less",
+        "a chew for\t.46 today",
+        "a chew for\u00a0.46 today",
+        "line one\n.46 on the next line",
+        "'.46 a day'",
+        "a .46 chew and a .99 ball",
+    ]
+    FINE = [
+        "costs $7.46 (as of Oct 11, 2026)",
+        "It holds a 4.6 out of 5 star rating",
+        "a 0.46 inch gap", "for cats under 13.2 lb", "$.46 is not a price we print",
+        "version 1.46 of the app", "about 1,000.46 steps", "wait... 46 reviews",
+        "Dr. Elsey's", "see page.46", "a .5 mm tip", "it is 100.00% cotton",
+        "https://example.com/a.46/b", "5.5.46",
+    ]
+
+    def setUp(self):
+        import generate_posts as gp
+        self.gp = gp
+
+    def test_flags_the_damage_it_leaves(self):
+        for s in self.DAMAGED:
+            with self.subTest(s=s):
+                self.assertTrue(self.gp.find_dollar_damage(s), s)
+
+    def test_leaves_real_prices_and_decimals_alone(self):
+        for s in self.FINE:
+            with self.subTest(s=s):
+                self.assertEqual(self.gp.find_dollar_damage(s), [], s)
+
+    def test_pin_description_check_carries_it(self):
+        self.assertTrue(self.gp.find_pin_desc_problems("A chew and .46 off."))
+        self.assertEqual(self.gp.find_pin_desc_problems("A chew and $7.46 off."), [])
+
+    def test_no_published_post_lost_a_dollar_amount(self):
+        """The corpus check: no front matter or body in _posts carries the shape."""
+        hits = [f"{p.name}: {h}" for p in sorted((REPO / "_posts").glob("*.md"))
+                for h in self.gp.find_dollar_damage(p.read_text(encoding="utf-8"))]
+        self.assertEqual(hits, [])
 
 
 class TestCustomerSummaryLoader(unittest.TestCase):
