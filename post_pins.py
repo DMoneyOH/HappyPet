@@ -27,6 +27,11 @@ Dedup contract (single-owner markers):
                                              nothing failed or went missing (1 outranks it). A new
                                              image (a new path) for the same post is a new pin.
                                              Missing while pin history exists = exit 1.
+  _pin_queue/.fired/.pin-log.jsonl        -> one line per board whose webhook answered: the pin as
+                                             sent (board event, bare image URL, link, title,
+                                             description, UTC time). "Sent", not "posted": IFTTT
+                                             answers 200 whatever Pinterest does. A write failure is
+                                             a WARN, never a failed or skipped fire. See pin_log.py.
 
 Board routing -- species board(s) plus exactly one category board:
   species=cat/both -> happypet_pin_cats
@@ -73,6 +78,7 @@ from pathlib import Path
 REPO_DIR  = Path(__file__).parent.resolve()
 import sys as _sys; _sys.path.insert(0, str(REPO_DIR))
 import pin_ledger
+import pin_log
 try:
     from brain_secrets import (get_secret as _vault_get_secret,
                                BrainSecretsUnavailable)
@@ -244,6 +250,15 @@ def load_pin_captions():
     import, which nothing else in this script should pay for."""
     import generate_pin_images
     return {p["slug"]: p["description"] for p in generate_pin_images.parse_posts()}
+
+
+def log_sent_pin(slug, event, payload):
+    """Append the pin just sent to the pin log. An aid, never a gate: a failed write
+    is a warning and nothing else. The payload holds no key, so neither does the line."""
+    try:
+        pin_log.record(pin_log.log_path(REPO_DIR), slug, event, payload)
+    except Exception as exc:
+        log(f"  WARN: could not write {pin_log.LOG_NAME} ({type(exc).__name__}) -- the pin was sent", "WARN")
 
 
 def fire_webhook(event, payload, maker_key):
@@ -491,6 +506,7 @@ def main():
                     break
                 if fire_webhook(event, payload, maker_key):
                     fired_now += 1
+                    log_sent_pin(slug, event, payload)
                     _ev_sentinel(event).write_text(_dt.datetime.now(_dt.timezone.utc).isoformat())
                 else:
                     pin_ok = False

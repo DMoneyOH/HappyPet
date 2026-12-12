@@ -28,6 +28,7 @@ REPO = Path(__file__).parent
 sys.path.insert(0, str(REPO))
 
 import pin_ledger  # noqa: E402
+import pin_log  # noqa: E402
 import post_pins as pp  # noqa: E402
 
 QUEUE = {"title": "Best Pet Thing", "article_url": "https://x/",
@@ -39,7 +40,8 @@ MISSING = object()   # _run(pinned=MISSING): no ledger file at all
 class TestPostPinsExitCode(unittest.TestCase):
 
     def _run(self, argv, queued=(), sent=(), fired=(), fire_ok=True, live=True,
-             pinned=None, image=None, ledger_out=None, save_fails_on=()):
+             pinned=None, image=None, ledger_out=None, save_fails_on=(), log_out=None,
+             log_fails=False):
         """Drive the real main() in a scratch repo dir. Returns (exit code,
         events handed to fire_webhook).
 
@@ -49,6 +51,8 @@ class TestPostPinsExitCode(unittest.TestCase):
           file, a str written raw. image: overrides the queued image_url.
         ledger_out: gets the ledger left on disk (None if there is none).
         save_fails_on: 1-based numbers of the pin_ledger.save calls that raise.
+        log_out: gets the text of the pin log left on disk (None if there is none).
+        log_fails: pin_log.record raises OSError.
         """
         calls = []
         saves = []
@@ -93,6 +97,8 @@ class TestPostPinsExitCode(unittest.TestCase):
                        return_value=MagicMock(returncode=0, stdout="", stderr="")), \
                  patch.object(pp, "fire_webhook", side_effect=_fire), \
                  patch.object(pp.pin_ledger, "save", side_effect=_save), \
+                 patch.object(pp.pin_log, "record",
+                              side_effect=OSError("disk full") if log_fails else pp.pin_log.record), \
                  patch.object(sys, "argv", ["post_pins.py"] + list(argv)):
                 try:
                     pp.main()
@@ -102,6 +108,9 @@ class TestPostPinsExitCode(unittest.TestCase):
             if ledger_out is not None:
                 ledger_out.append(json.loads(ledger.read_text(encoding="utf-8"))
                                   if ledger.exists() else None)
+            if log_out is not None:
+                pin_log_file = qdir / ".fired" / pp.pin_log.LOG_NAME
+                log_out.append(pin_log_file.read_text(encoding="utf-8") if pin_log_file.exists() else None)
         return code, calls
 
     # --- must exit 1 -------------------------------------------------------
@@ -522,6 +531,171 @@ class TestPinWorkflowWiring(unittest.TestCase):
     def test_ci_runs_this_file(self):
         ci = (REPO / ".github" / "workflows" / "test.yml").read_text(encoding="utf-8")
         self.assertIn("test_pin_failure_exit.py", ci)
+
+
+class TestPinLog(unittest.TestCase):
+    """post_pins.py appends one line to _pin_queue/.fired/.pin-log.jsonl for each
+    board whose webhook answered: the pin as sent (board event, bare image URL,
+    link, title, description) and when. IFTTT answers 200 whatever Pinterest
+    does, so the line says "sent", never "posted". The log is an aid: a failed
+    write must never stop or skip a fire."""
+
+    _run = TestPostPinsExitCode._run
+
+    def _logged(self, argv, **kw):
+        out = []
+        code, calls = self._run(argv, log_out=out, **kw)
+        text = out[0]
+        lines = [json.loads(l) for l in text.splitlines()] if text else []
+        return code, calls, lines, text
+
+    def test_each_fired_board_gets_one_line_with_the_pin_as_sent(self):
+        code, calls, lines, _ = self._logged(["--slugs", "a"], queued=["a"])
+        self.assertEqual(code, 0)
+        self.assertEqual(calls, [DOGS, FOOD])
+        self.assertEqual([l["event"] for l in lines], [DOGS, FOOD])
+        for line in lines:
+            self.assertEqual(line["slug"], "a")
+            self.assertEqual(line["image_url"], "https://x/a.jpg")
+            self.assertEqual(line["link"], "https://x/")
+            self.assertEqual(line["title"], "Best Pet Thing")
+            self.assertEqual(set(line), {"fired_at", "slug", "event", "image_url", "link", "title",
+                                         "description"})
+            fired = pin_log.parse_time(line["fired_at"])
+            self.assertIsNotNone(fired)
+            self.assertLess(abs((fired - pin_log.utc_now()).total_seconds()), 300)
+
+    def test_the_image_is_logged_bare_like_the_payload(self):
+        _, _, lines, _ = self._logged(["--slugs", "a"], queued=["a"], image="https://x/a.jpg?v=2&w=9")
+        self.assertEqual({l["image_url"] for l in lines}, {"https://x/a.jpg"})
+
+    def test_a_failed_board_has_no_line_and_a_fired_one_does(self):
+        code, calls, lines, _ = self._logged(["--slugs", "a"], queued=["a"], fire_ok={DOGS})
+        self.assertEqual(code, 1)
+        self.assertEqual(calls, [DOGS, FOOD])
+        self.assertEqual([l["event"] for l in lines], [DOGS])
+
+    def test_a_total_failure_leaves_no_log_file(self):
+        code, _, lines, text = self._logged(["--slugs", "a"], queued=["a"], fire_ok=False)
+        self.assertEqual(code, 1)
+        self.assertEqual(lines, [])
+        self.assertIsNone(text)
+
+    def test_dry_run_and_skipped_runs_log_nothing(self):
+        for argv, kw in ((["--slugs", "a", "--dry-run"], dict(queued=["a"])),
+                         (["--slugs", "a"], dict(queued=["a"], fired=["a"])),
+                         (["--slugs", "a"], dict(queued=["a"], live=False))):
+            with self.subTest(argv=argv, kw=kw):
+                _, _, _, text = self._logged(argv, **kw)
+                self.assertIsNone(text)
+
+    def test_a_refused_repeat_logs_nothing(self):
+        code, calls, _, text = self._logged(["--slugs", "a", "--force"], queued=["a"], fired=["a"],
+                                            pinned=PINNED_A)
+        self.assertEqual((code, calls), (pin_ledger.REPEAT_REFUSED_EXIT_CODE, []))
+        self.assertIsNone(text)
+
+    def test_a_log_write_failure_neither_stops_a_fire_nor_fails_the_run(self):
+        ledger = []
+        code, calls = self._run(["--slugs", "a"], queued=["a"], log_fails=True, ledger_out=ledger)
+        self.assertEqual(code, 0)
+        self.assertEqual(calls, [DOGS, FOOD], "both boards must still fire")
+        self.assertEqual(sorted(ledger[0]["a"]["x/a.jpg"]), [DOGS, FOOD])
+
+    def test_the_log_never_holds_the_maker_key(self):
+        _, _, _, text = self._logged(["--slugs", "a"], queued=["a"])
+        self.assertNotIn("key", text.lower().replace("keys", ""))
+        self.assertNotIn("maker.ifttt", text)
+
+    def test_the_log_sits_beside_the_ledger_where_the_sentinel_commit_adds_it(self):
+        self.assertEqual(pin_log.LOG_NAME, ".pin-log.jsonl")
+        self.assertTrue(pin_log.LOG_NAME.startswith("."), "refill_cli.taken_slugs skips dotfiles")
+        self.assertNotRegex(pin_log.LOG_NAME, r"\.fired$")
+        self.assertEqual(pin_log.log_path("/r"), Path("/r") / "_pin_queue" / ".fired" / pin_log.LOG_NAME)
+
+    def test_a_second_run_appends_and_never_rewrites(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / ".pin-log.jsonl"
+            payload = {"image_url": "i", "source_url": "l", "title": "t", "description": "d"}
+            pin_log.record(path, "a", DOGS, payload)
+            first = path.read_text(encoding="utf-8")
+            pin_log.record(path, "a", DOGS, payload)
+            self.assertTrue(path.read_text(encoding="utf-8").startswith(first))
+            self.assertEqual(len(path.read_text(encoding="utf-8").splitlines()), 2)
+
+    def test_a_title_with_a_newline_stays_one_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / ".pin-log.jsonl"
+            pin_log.record(path, "a", DOGS, {"image_url": "i", "source_url": "l",
+                                             "title": "two\nlines \u2028 here", "description": "d\r\ne"})
+            self.assertEqual(len(path.read_text(encoding="utf-8").splitlines()), 1)
+            self.assertEqual(pin_log.read(path)[0]["title"], "two\nlines \u2028 here")
+
+
+class TestPinLogReader(unittest.TestCase):
+    """The reader that lists pins sent since a time, for whoever checks them."""
+
+    def _write(self, tmp, rows, junk=()):
+        path = Path(tmp) / ".pin-log.jsonl"
+        lines = [json.dumps(r) for r in rows] + list(junk)
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return path
+
+    ROWS = [
+        {"fired_at": "2026-12-09T13:00:00+00:00", "slug": "old", "event": DOGS, "image_url": "i",
+         "link": "l", "title": "t", "description": "d"},
+        {"fired_at": "2026-12-10T17:14:00+00:00", "slug": "new", "event": "happypet_pin_cats",
+         "image_url": "i2", "link": "l2", "title": "t2", "description": "d2"},
+        {"fired_at": "2026-12-10T17:14:30+00:00", "slug": "new", "event": FOOD, "image_url": "i2",
+         "link": "l2", "title": "t2", "description": "d2"},
+    ]
+
+    def test_read_skips_lines_that_are_not_pin_records(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            junk = ["not json", "[1, 2]", "{}", json.dumps(dict(self.ROWS[0], fired_at="soon")), ""]
+            path = self._write(tmp, self.ROWS, junk)
+            entries, skipped = pin_log.read(path, count_skipped=True)
+            self.assertEqual([e["slug"] for e in entries], ["old", "new", "new"])
+            self.assertEqual(skipped, 4)
+
+    def test_a_missing_file_reads_as_no_pins(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(pin_log.read(Path(tmp) / "none.jsonl"), [])
+
+    def test_since_is_inclusive_and_takes_any_offset(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            entries = pin_log.read(self._write(tmp, self.ROWS))
+            got = pin_log.since(entries, "2026-12-10T12:14:00-05:00")  # = 17:14:00 UTC
+            self.assertEqual([e["event"] for e in got], ["happypet_pin_cats", FOOD])
+            self.assertEqual(len(pin_log.since(entries, "2026-12-10T17:14:01Z")), 1)
+            self.assertEqual(len(pin_log.since(entries, None)), 3)
+
+    def test_a_bad_since_is_refused_not_read_as_everything(self):
+        with self.assertRaises(ValueError):
+            pin_log.since([], "yesterday")
+
+    def test_the_cli_prints_one_json_line_per_pin_with_its_board(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._write(tmp, self.ROWS)
+            repo = Path(tmp) / "repo"
+            (repo / "_pin_queue" / ".fired").mkdir(parents=True)
+            (repo / "_pin_queue" / ".fired" / pin_log.LOG_NAME).write_text(
+                (Path(tmp) / ".pin-log.jsonl").read_text(encoding="utf-8"), encoding="utf-8")
+            out = io.StringIO()
+            with patch("sys.stdout", out):
+                code = pin_log.main(["--since", "2026-12-10T00:00:00Z"], repo_dir=repo)
+            self.assertEqual(code, 0)
+            rows = [json.loads(l) for l in out.getvalue().splitlines()]
+            self.assertEqual([r["slug"] for r in rows], ["new", "new"])
+            self.assertEqual([r["board"] for r in rows], ["best-cat-products", "pet-food-treats-reviews"])
+            self.assertTrue(all(r["board_url"].startswith("https://www.pinterest.com/") for r in rows))
+
+    def test_every_event_post_pins_can_fire_has_a_board(self):
+        import verify_pins
+        self.assertEqual(set(pp.JSON_EVENT), set(verify_pins.BOARD_SLUG))
+        for event in pp.JSON_EVENT:
+            self.assertIsNotNone(pin_log.board_of(event))
+        self.assertIsNone(pin_log.board_of("happypet_pin_nope"))
 
 
 if __name__ == "__main__":
