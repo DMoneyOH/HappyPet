@@ -9762,8 +9762,9 @@ class TestPinJsonPayload(unittest.TestCase):
         calls, left = self._drive_main("t", {"species": "both"})
         self.assertEqual([ev for ev, _ in calls],
                          ["happypet_pin_dogs", "happypet_pin_cats", "happypet_pin_food"])
-        # LEDGER_NAME is the no-repeat ledger (pin_ledger.py), kept beside the sentinels.
-        self.assertEqual(left, [self.pp.LEDGER_NAME, "t.fired", "t.happypet_pin_cats.fired",
+        # LEDGER_NAME is the no-repeat ledger (pin_ledger.py), kept beside the sentinels;
+        # the pin log (pin_log.py) sits there too.
+        self.assertEqual(left, [self.pp.pin_log.LOG_NAME, self.pp.LEDGER_NAME, "t.fired", "t.happypet_pin_cats.fired",
                                 "t.happypet_pin_dogs.fired", "t.happypet_pin_food.fired"])
 
     def test_a_half_fired_slug_does_not_re_pin_its_finished_boards(self):
